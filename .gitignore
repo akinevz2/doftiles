@@ -43,10 +43,20 @@ vim/.vim/viminfo
 
 opencode/.config/opencode/opencode.jsonc
 
+# the unsloth-engage plugin: vendored checkout (nested git repo, synced
+# to github.com/akinevz2/opencode-unsloth-engage); stow ships it, the
+# repo does not track it — the dots index carries only the gitlink
+opencode/.local/share/unsloth-engage/
+opencode/.local/bin/opencode-engage-tui
+
 # personal identity ships only on personal branches (kine) — never main
 shell/.my-credentials
 **/.my-credentials-env
 **/*.env
+# …except the exports.d env fragments: they ARE the deployable form of a
+# package's env (dots/job-search-mcp/.local/share/exports.d/) and the
+# recursive loader in shell/.config/exports sources them by glob.
+!**/exports.d/*.env
 # user-managed notification files
 notifs.d/
 # the on-deploy artifact home (2026-11 resplit: the binary lives with its

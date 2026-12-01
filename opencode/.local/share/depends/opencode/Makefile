@@ -39,9 +39,23 @@ export FORCE DRY M
 .PHONY: build install-source install uninstall status trust project-config
 
 # build rung — the top-level `make stow/build` walk greps `^build:`;
-# a registry metapackage has nothing to compile
+# a registry metapackage has nothing to compile EXCEPT the vendored
+# unsloth-engage TUI: a bun --compile binary deployed to the package's
+# .local/bin (stow ships it onto PATH). Freshness-guarded: skips when
+# no src file is newer than the artifact. Fail-soft when the vendored
+# checkout is absent (machines without it) — loud, like project-config.
+ENGAGE_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../..)/unsloth-engage
+ENGAGE_BIN := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../..)/.local/bin/opencode-engage-tui
+
 build:
-	@echo "opencode: registry package — nothing to build (the artifact is the global install; install owns the deploy)"
+	@if [ ! -d "$(ENGAGE_DIR)/src" ]; then \
+		echo "opencode: $(ENGAGE_DIR) absent — engage-tui binary not built" >&2; \
+	elif [ -x "$(ENGAGE_BIN)" ] && [ -z "$$(find $(ENGAGE_DIR)/src $(ENGAGE_DIR)/package.json -newer $(ENGAGE_BIN) -print -quit 2>/dev/null)" ]; then \
+		echo "opencode: engage-tui binary up to date ($(ENGAGE_BIN))"; \
+	else \
+		cd "$(ENGAGE_DIR)" && bun build --compile src/tui.ts --outfile "$(ENGAGE_BIN)" \
+			&& echo "opencode: engage-tui binary compiled -> $(ENGAGE_BIN)"; \
+	fi
 
 # ── install: the pkg route straight through on-deploy (bun is the only
 # variant; the metadata contract drives the transport choice) ───────────
