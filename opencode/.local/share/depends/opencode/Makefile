@@ -44,8 +44,8 @@ export FORCE DRY M
 # .local/bin (stow ships it onto PATH). Freshness-guarded: skips when
 # no src file is newer than the artifact. Fail-soft when the vendored
 # checkout is absent (machines without it) — loud, like project-config.
-ENGAGE_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../..)/unsloth-engage
-ENGAGE_BIN := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../..)/.local/bin/opencode-engage-tui
+ENGAGE_DIR := $(abspath ../../unsloth-engage)
+ENGAGE_BIN := $(abspath ../../../../.local/bin/opencode-engage-tui)
 
 build:
 	@if [ ! -d "$(ENGAGE_DIR)/src" ]; then \
