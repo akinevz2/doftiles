@@ -5,7 +5,14 @@
 # machines that stowed the package; guarded by check-wsl so a non-WSL
 # host that opted in anyway stays clean.
 if [ -x "$HOME/.local/bin/check-wsl" ] && "$HOME/.local/bin/check-wsl"; then
-    export DISPLAY=localhost:0.0
+    # DISPLAY FALLBACK ONLY: localhost:0.0 when the shell has none.
+    # An ALREADY-SET DISPLAY wins — the authoritative value is the one
+    # check-x-server persisted to the user manager (it probes and finds
+    # the live server, e.g. localhost:1.0 when :0 is bind-ghosted).
+    # Overriding it here poisoned shells AND hlwm's autostart: every
+    # herbstclient hung in SYN-SENT on a dead :0 (2026-12-01 outage).
+    : "${DISPLAY:=localhost:0.0}"
+    export DISPLAY
     # VcXsrv/X11 through WSL: force software GL rendering.
     # LIBGL_ALWAYS_INDIRECT deliberately NOT set: indirect GLX through
     # VcXsrv segfaults wgpu/glutin and WebKit GL paths (alacritty and
