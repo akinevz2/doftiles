@@ -40,21 +40,28 @@ export FORCE DRY M
 
 # build rung — the top-level `make stow/build` walk greps `^build:`;
 # a registry metapackage has nothing to compile EXCEPT the vendored
-# opencode-engage TUI: a bun --compile binary deployed to the package's
-# .local/bin (stow ships it onto PATH). Freshness-guarded: skips when
-# no src file is newer than the artifact. Fail-soft when the vendored
-# checkout is absent (machines without it) — loud, like project-config.
+# opencode-engage TUI PACKAGE (packages/engage-tui): two bun --compile
+# binaries deployed to the package's .local/bin (stow ships them onto
+# PATH) — the legacy ANSI monitor (engage-tui) and the OpenTUI TSX
+# fleet-manager (the monitor routine spawns the fleet-manager; the TSX
+# compile runs from the package dir so its tsconfig jsx settings apply).
+# Freshness-guarded: skips when no source file is newer than the
+# artifacts. Fail-soft when the vendored checkout is absent (machines
+# without it) — loud, like project-config.
 ENGAGE_DIR := $(abspath ../../opencode-engage)
+ENGAGE_PKG := $(ENGAGE_DIR)/packages/engage-tui
 ENGAGE_BIN := $(abspath ../../../../.local/bin/opencode-engage-tui)
+PANEL_BIN  := $(abspath ../../../../.local/bin/opencode-engage-panel)
 
 build:
 	@if [ ! -d "$(ENGAGE_DIR)/src" ]; then \
-		echo "opencode: $(ENGAGE_DIR) absent — engage-tui binary not built" >&2; \
-	elif [ -x "$(ENGAGE_BIN)" ] && [ -z "$$(find $(ENGAGE_DIR)/src $(ENGAGE_DIR)/package.json -newer $(ENGAGE_BIN) -print -quit 2>/dev/null)" ]; then \
-		echo "opencode: engage-tui binary up to date ($(ENGAGE_BIN))"; \
+		echo "opencode: $(ENGAGE_DIR) absent — engage binaries not built" >&2; \
+	elif [ -x "$(ENGAGE_BIN)" ] && [ -x "$(PANEL_BIN)" ] && [ -z "$$(find $(ENGAGE_DIR)/src $(ENGAGE_DIR)/package.json $(ENGAGE_PKG) -newer $(PANEL_BIN) -print -quit 2>/dev/null)" ]; then \
+		echo "opencode: engage binaries up to date ($(PANEL_BIN))"; \
 	else \
-		cd "$(ENGAGE_DIR)" && bun build --compile src/tui.ts --outfile "$(ENGAGE_BIN)" \
-			&& echo "opencode: engage-tui binary compiled -> $(ENGAGE_BIN)"; \
+		cd "$(ENGAGE_PKG)" && bun install --quiet \
+			&& PANEL_OUT="$(PANEL_BIN)" LEGACY_OUT="$(ENGAGE_BIN)" bun run scripts/build.ts \
+			&& echo "opencode: engage binaries compiled -> $(ENGAGE_BIN) $(PANEL_BIN)"; \
 	fi
 
 # ── install: the pkg route straight through on-deploy (bun is the only

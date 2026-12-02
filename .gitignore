@@ -47,6 +47,7 @@ opencode/.config/opencode/opencode.jsonc
 # github.com/akinevz2/opencode-engage); stow ships it, the repo carries
 # only the gitlink (+ its .gitmodules registration)
 opencode/.local/bin/opencode-engage-tui
+opencode/.local/bin/opencode-engage-panel
 
 # personal identity ships only on personal branches (kine) — never main
 shell/.my-credentials
@@ -59,6 +60,9 @@ shell/.my-credentials
 # …but a fragment carrying a LIVE key (SERPER_API_KEY) stays untracked:
 # deployed by stow, present on the machine, never on the remote.
 **/job-search-mcp/.local/share/exports.d/*.env
+# …and the opencode package's fragment carries the live unsloth serving
+# token for this node — same doctrine: deployed by stow, never tracked
+opencode/.local/share/exports.d/*.env
 # user-managed notification files
 notifs.d/
 # the on-deploy artifact home (2026-11 resplit: the binary lives with its
