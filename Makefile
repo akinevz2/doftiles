@@ -521,7 +521,7 @@ DEPS_SUBMODULES := $(shell awk '!/^#/ && NF > 1 { for (i = 2; i <= NF; i++) prin
 # adapters' freshness guards compile whatever is on disk). Commit or
 # stash, then re-run the pull flows to fetch.
 TREE_DIRTY := $(shell git status --porcelain --untracked-files=no 2>/dev/null | head -1)
-SUB_DIRTY := $(foreach s,$(DEPS_SUBMODULES) on-deploy/.local/share/on-deploy,$(shell test -d "$(s)" && git -C "$(s)" status --porcelain --untracked-files=no 2>/dev/null | head -1)$(shell test -d "$(s)" && git -C "$(s)" log --branches --not --remotes --oneline 2>/dev/null | head -1))
+SUB_DIRTY := $(strip $(foreach s,$(DEPS_SUBMODULES) on-deploy/.local/share/on-deploy,$(shell test -d "$(s)" && git -C "$(s)" status --porcelain --untracked-files=no 2>/dev/null | head -1)$(shell test -d "$(s)" && git -C "$(s)" log --branches --not --remotes --oneline 2>/dev/null | head -1)))
 
 # RESIDUAL_SUBMODULES — the first-level submodules OUTSIDE the
 # configured scope: every .gitmodules path that is neither in
@@ -535,7 +535,7 @@ SUB_DIRTY := $(foreach s,$(DEPS_SUBMODULES) on-deploy/.local/share/on-deploy,$(s
 # checkout is dirty or carries unpushed commits — the same
 # drag-backward protection the manifest dance has.
 RESIDUAL_SUBMODULES := $(filter-out $(DEPS_SUBMODULES) on-deploy/.local/share/on-deploy,$(shell git config --file $(CURDIR)/.gitmodules --list 2>/dev/null | grep -F '.path=' | cut -d= -f2))
-RES_SUB_DIRTY := $(foreach s,$(RESIDUAL_SUBMODULES),$(shell test -d "$(s)" && git -C "$(s)" status --porcelain --untracked-files=no 2>/dev/null | head -1)$(shell test -d "$(s)" && git -C "$(s)" log --branches --not --remotes --oneline 2>/dev/null | head -1))
+RES_SUB_DIRTY := $(strip $(foreach s,$(RESIDUAL_SUBMODULES),$(shell test -d "$(s)" && git -C "$(s)" status --porcelain --untracked-files=no 2>/dev/null | head -1)$(shell test -d "$(s)" && git -C "$(s)" log --branches --not --remotes --oneline 2>/dev/null | head -1)))
 
 # update — the SYNC-AND-DEPLOY flow (2026-12): the sync phase is PLAIN
 # GIT (the origin-sync routing rule, 2026-11-28): USER_BRANCH_FLOW —
