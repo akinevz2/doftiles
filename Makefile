@@ -82,7 +82,8 @@ DEPS_MAKEFILE = -C $(CURDIR)/$(1) --no-print-directory -f \
 	on-deploy \
 	install all stow wm bashrc \
 	restow unstow clean status services-check services-start \
-	services-stop restart update help add-packages
+	services-stop services-headless services-headless-drop \
+	restart update help add-packages
 
 # ── depends ────────────────────────────────────────────────────────────
 # PHASE 1 of the bootstrap: submodules at their tracked-branch tips
@@ -292,6 +293,9 @@ help:
 	@echo "  services-check  on-deploy services check"
 	@echo "  services-start  on-deploy services start"
 	@echo "  services-stop  on-deploy services stop"
+	@echo "  services-headless  enable+start the nested-X stack (xvfb +"
+	@echo "      x11vnc, on demand — conflicts with the display provider)"
+	@echo "  services-headless-drop  stop it + remove the boot symlinks"
 	@echo "  restart    deploy + enable/start the service chain, then restart it"
 	@echo "  add-packages  the wm.depends binary walk: verify + install the"
 	@echo "      missing (YES=1 headless; sudo grant on a tty)"
@@ -471,6 +475,26 @@ services-start: on-deploy
 
 services-stop: on-deploy
 	@$(TIMEOUT_CMD) $(ONDEPLOY_BIN) services stop
+
+# services-headless — the nested-X stack (xvfb + x11vnc + novnc) on
+# DEMAND. Deliberately NOT in services.depends: the mainline profile is
+# the real display (VcXsrv provider); a stray enablement of this stack
+# bind-ghosts :0 across mirrored networking and shadows the real X
+# server (the 2026-12-01 outage). Enabling it CONFLICTS with the
+# check-x-server provider on the x-server.service alias (enable exactly
+# ONE provider — systemd fails loudly; that is the guard).
+services-headless:
+	@systemctl --user enable --now x11vnc.service
+
+# NOTE: tear-down must NOT use `systemctl --user disable` — for
+# stow-linked units disable deletes the unit-file symlink and destroys
+# the stow fold (it happened before). Stop + remove the boot symlinks.
+services-headless-drop:
+	@systemctl --user stop x11vnc.service xvfb.service novnc.service 2>/dev/null; \
+	rm -f "$(HOME)/.config/systemd/user/default.target.wants/x11vnc.service" \
+		"$(HOME)/.config/systemd/user/default.target.wants/xvfb.service" \
+		"$(HOME)/.config/systemd/user/default.target.wants/novnc.service"; \
+	systemctl --user daemon-reload
 
 restart: wm services-check
 	@$(TIMEOUT_CMD) $(ONDEPLOY_BIN) services restart --yes
