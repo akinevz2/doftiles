@@ -43,10 +43,9 @@ vim/.vim/viminfo
 
 opencode/.config/opencode/opencode.jsonc
 
-# the unsloth-engage plugin: vendored checkout (nested git repo, synced
-# to github.com/akinevz2/opencode-unsloth-engage); stow ships it, the
-# repo does not track it — the dots index carries only the gitlink
-opencode/.local/share/unsloth-engage/
+# the opencode-engage plugin: vendored submodule checkout (synced to
+# github.com/akinevz2/opencode-engage); stow ships it, the repo carries
+# only the gitlink (+ its .gitmodules registration)
 opencode/.local/bin/opencode-engage-tui
 
 # personal identity ships only on personal branches (kine) — never main
