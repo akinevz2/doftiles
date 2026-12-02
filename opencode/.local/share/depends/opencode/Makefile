@@ -40,11 +40,11 @@ export FORCE DRY M
 
 # build rung — the top-level `make stow/build` walk greps `^build:`;
 # a registry metapackage has nothing to compile EXCEPT the vendored
-# unsloth-engage TUI: a bun --compile binary deployed to the package's
+# opencode-engage TUI: a bun --compile binary deployed to the package's
 # .local/bin (stow ships it onto PATH). Freshness-guarded: skips when
 # no src file is newer than the artifact. Fail-soft when the vendored
 # checkout is absent (machines without it) — loud, like project-config.
-ENGAGE_DIR := $(abspath ../../unsloth-engage)
+ENGAGE_DIR := $(abspath ../../opencode-engage)
 ENGAGE_BIN := $(abspath ../../../../.local/bin/opencode-engage-tui)
 
 build:
