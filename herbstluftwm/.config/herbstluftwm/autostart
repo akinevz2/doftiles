@@ -1,7 +1,15 @@
 #!/usr/bin/env bash
 
 unset WAYLAND_DISPLAY
+# DISPLAY is owned by the unit env (check-x-server persisted it, e.g.
+# localhost:1.0 on this machine); ~/.exports may only FALL BACK — the
+# exports.d fragments default it to localhost:0.0, which on a machine
+# whose X server lives elsewhere would hang every herbstclient below
+# in SYN-SENT (bind-ghosted port 6000). Capture before, restore after.
+_unit_display=${DISPLAY:-}
 source ${HOME}/.exports
+DISPLAY=${_unit_display:-$DISPLAY}
+unset _unit_display
 
 export local=${HOME}/.local/bin
 
@@ -130,24 +138,27 @@ keyreg $Mod-d spawn ~/.local/bin/herbctl jump deck
 # tag switcher
 keyreg $Mod-t               spawn ~/.local/bin/polyframes tags
 
-# FOCUS — hjkl stays within visible clients; arrows traverse all
-# frames/layers (levels exchanged: hjkl was all, arrows was visible;
-# directions unchanged on both sets)
-keyreg $Mod-h                   focus --level=all left
+# FOCUS — levels re-exchanged (2026-11): hjkl navigates VISIBLE objects
+# first (external-only frame swaps win over intra-frame cycling —
+# default_direction_external_only makes the bare `focus <dir>` jump
+# frames only; the --level=all fallback cycles within the frame only
+# when no frame lies in the direction), arrows traverse ALL
+# frames/layers. Directions unchanged on both sets.
+keyreg $Mod-h                   or . focus left . focus --level=all left
 
-keyreg $Mod-j                   focus --level=all down
+keyreg $Mod-j                   or . focus down . focus --level=all down
 
-keyreg $Mod-k                   focus --level=all up
+keyreg $Mod-k                   or . focus up . focus --level=all up
 
-keyreg $Mod-l                   focus --level=all right
+keyreg $Mod-l                   or . focus right . focus --level=all right
 
-keyreg $Mod-Left                or . focus left . focus --level=all left
+keyreg $Mod-Left                focus --level=all left
 
-keyreg $Mod-Down                or . focus down . focus --level=all down
+keyreg $Mod-Down                focus --level=all down
 
-keyreg $Mod-Up                  or . focus up . focus --level=all up
+keyreg $Mod-Up                  focus --level=all up
 
-keyreg $Mod-Right               or . focus right . focus --level=all right
+keyreg $Mod-Right               focus --level=all right
 
 # SHIFT windows — Alt+Ctrl+arrows and Alt+Ctrl+hjkl
 # (hjkl slot freed up by dropping the old focus aliases)
@@ -201,7 +212,9 @@ keyreg $ModCtrl-r spawn ~/.local/bin/herbctl rotate
 
 keyreg $Mod-e spawn ~/.local/bin/herbctl jump backward
 # Mod-e: the OVERLOADED explode — explodeFrame's prime implementation
-# on non-max frames; on a max frame, frame traversal (cycle_frame -1).
+# on non-max frames AND on a solo frame (a solo max frame explodes:
+# the second frame spawns); a max tag with MULTIPLE frames traverses
+# (cycle_frame -1).
 
 # the corrected-invariant backward cycle (the former herbctl-nav-cycle
 # get-south register): a single root child or a max frame PREFERS
@@ -261,18 +274,25 @@ keyreg $ModCtrl-f          spawn ~/.local/bin/herbctl zoom
 keyreg $ModShift-f spawn ~/.local/bin/herbctl fullscreen
 
 # x-family final layout: Mod-x runs the register — the STEP-ASIDE
-# machine (`herbctl yank`): a lone-window tag -> use_previous
-# ONLY; a focused float -> QUARTER-SIZE + centered + hand focus to the
-# tiling layer, NEVER un-floating; from tiling with floats -> focus
-# the float layer and UN-FLOAT the first available window; from tiling
-# without floats -> YANK (float + center in root + fit to the parent
-# frame — the pseudo-fullscreen root fill is Mod-f's) or tidy the
-# empty frame. Mod-m runs the
+# machine (`herbctl yank`): a single-frame tag -> use_previous
+# ONLY (any window count); a focused float -> QUARTER-SIZE + centered
+# + hand focus to the tiling layer, NEVER un-floating; from tiling
+# with floats -> focus the float layer and UN-FLOAT the first
+# available window; from tiling without floats -> YANK (float + center
+# in root + fit to the parent frame — the pseudo-fullscreen root fill
+# is Mod-f's) or tidy the empty frame. Mod-m runs the
 # minimize machine (`herbctl minimize --focused` — the hc_minimize targeting:
-# -c/-f/--wid, empty frame -> close_or_remove). ModShift-x keeps
-# use_previous.
+# -c/-f/--wid, empty frame -> close_or_remove). ModShift-x is the
+# SEND override of the same register (`herbctl yank --send`, below).
 keyreg $Mod-x               spawn ~/.local/bin/herbctl yank
-keyreg $ModShift-x          use_previous
+# ModShift-x: the SEND override (`herbctl yank --send`): the focused
+# window DRAGGED to the previously-used tag (use_previous + bring);
+# an empty source tag with no focused window opens the tag switcher
+# (the Mod-t register); a switch landing on a still-empty tag after
+# the settle re-read does the same; a single tag (nothing was brought
+# into view) hands off to `herbctl open` prefilled to `herbctl tag `
+# (the create-a-tag palette).
+keyreg $ModShift-x          spawn ~/.local/bin/herbctl yank --send
 # ModCtrl-d: the minimize machine (bare `herbctl minimize`): minimize
 # the focused client; an EMPTY focused frame hands off to the mod-g
 # picker (the hidden machine). The close_or_remove-on-empty-frame
