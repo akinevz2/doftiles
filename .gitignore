@@ -57,6 +57,9 @@ shell/.my-credentials
 # package's env (dots/job-search-mcp/.local/share/exports.d/) and the
 # recursive loader in shell/.config/exports sources them by glob.
 !**/exports.d/*.env
+# …but a fragment carrying a LIVE key (SERPER_API_KEY) stays untracked:
+# deployed by stow, present on the machine, never on the remote.
+**/job-search-mcp/.local/share/exports.d/*.env
 # user-managed notification files
 notifs.d/
 # the on-deploy artifact home (2026-11 resplit: the binary lives with its
