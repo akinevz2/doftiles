@@ -14,7 +14,9 @@ StartLimitBurst=3
 Type=simple
 # DISPLAY is inherited from the user manager environment, set by
 # check-x-server (on-deploy detect-server --persist-to-systemd) — no
-# hardcoded display here.
+# hardcoded display here. The probe itself now UNSETS the WSLg-seeded
+# :0 before probing (check-x-server ExecStartPre), so the persisted
+# winner is the authoritative server (VcXsrv at localhost:0.0).
 # WSLg exposes a Wayland socket (wayland-0) that dual-backend apps like
 # rofi 2.0 autodetect; force the whole WM session onto X11/VcXsrv.
 Environment=XDG_SESSION_TYPE=x11

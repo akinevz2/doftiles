@@ -9,6 +9,8 @@
 # every attempt runs `on-deploy detect-server --persist-to-systemd` —
 # the shared detectDisplay probe (inherited $DISPLAY, localhost:0.0/1.0,
 # :0/:1, each bounded 2s) — and exports the winner to all user units.
+# The INHERITED slot is kept empty by design (see ExecStartPre): the
+# probe must never lock onto the display the manager was seeded with.
 #
 # The Retry=on-failure loop IS the wait: a restart per second until the
 # server appears, burst-capped so a headless session fails cleanly
@@ -26,6 +28,16 @@ StartLimitBurst=45
 Type=oneshot
 Environment=XDG_SESSION_TYPE=x11
 UnsetEnvironment=WAYLAND_DISPLAY
+# WSLg seeds the user manager environment with DISPLAY=:0 (its own
+# Xwayland, /tmp/.X11-unix/X0). detectDisplay probes the INHERITED
+# display first, so without this the probe would lock onto the WRONG
+# server on every boot and never reach the VcXsrv convention address
+# (localhost:0.0). Drop the inherited value BEFORE probing: detectDisplay
+# then starts at localhost:0.0 and this unit persists the AUTHORITATIVE
+# winner — consumers inherit only what THIS unit resolved (verified on
+# WS-MINIFRIDGE: the manager env held DISPLAY=:0 re-persisted by this
+# unit each boot while the WM needed localhost:0.0).
+ExecStartPre=/bin/sh -c 'systemctl --user unset-environment DISPLAY'
 ExecStart=/bin/sh -c 'exec %h/.local/bin/on-deploy detect-server --persist-to-systemd'
 RemainAfterExit=yes
 Restart=on-failure
