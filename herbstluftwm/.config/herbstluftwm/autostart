@@ -384,20 +384,12 @@ keyreg $ModCtrl-v spawn ~/.local/bin/herbctl frame right
 ### TAGS ###
 herb set swap_monitors_to_get_tag 0
 
-tag_names=( work term browser logs task default )
-tag_keys=( {1..9} 0 )
+# start with ONE tag ("new"); further tags appear on demand
+# (app rules, the create-a-tag palette, or use_index --reserve flows)
+herb rename default new || true
 
-herb rename default "${tag_names[0]}" || true
-herb add term
-herb add config
-herb add logs
-herb add task
-herb add browser
-herb add discord
+tag_keys=( {1..9} 0 )
 for i in "${!tag_keys[@]}" ; do
-    if ! [ -z $name ] ; then
-        herb add "${tag_names[$i]}"
-    fi
     key="${tag_keys[$i]}"
     if [ -n "$key" ] ; then
         keyreg "$Mod-$key" use_index "$i"
