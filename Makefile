@@ -523,6 +523,20 @@ DEPS_SUBMODULES := $(shell awk '!/^#/ && NF > 1 { for (i = 2; i <= NF; i++) prin
 TREE_DIRTY := $(shell git status --porcelain --untracked-files=no 2>/dev/null | head -1)
 SUB_DIRTY := $(foreach s,$(DEPS_SUBMODULES) on-deploy/.local/share/on-deploy,$(shell test -d "$(s)" && git -C "$(s)" status --porcelain --untracked-files=no 2>/dev/null | head -1)$(shell test -d "$(s)" && git -C "$(s)" log --branches --not --remotes --oneline 2>/dev/null | head -1))
 
+# RESIDUAL_SUBMODULES — the first-level submodules OUTSIDE the
+# configured scope: every .gitmodules path that is neither in
+# system.depends nor the on-deploy bootstrap (which the `on-deploy`
+# target owns). Under the deleted `pins` walk these were chased with
+# everything else; now they follow the lockstep doctrine instead:
+# the RECORDED gitlink (what origin main just fast-forwarded to) —
+# plain `submodule sync` + `submodule update --init`, never --remote
+# (an unrecorded tip would leave the superproject perpetually dirty),
+# never a commit. The RES_SUB_DIRTY guard skips loudly when a residual
+# checkout is dirty or carries unpushed commits — the same
+# drag-backward protection the manifest dance has.
+RESIDUAL_SUBMODULES := $(filter-out $(DEPS_SUBMODULES) on-deploy/.local/share/on-deploy,$(shell git config --file $(CURDIR)/.gitmodules --list 2>/dev/null | grep -F '.path=' | cut -d= -f2))
+RES_SUB_DIRTY := $(foreach s,$(RESIDUAL_SUBMODULES),$(shell test -d "$(s)" && git -C "$(s)" status --porcelain --untracked-files=no 2>/dev/null | head -1)$(shell test -d "$(s)" && git -C "$(s)" log --branches --not --remotes --oneline 2>/dev/null | head -1))
+
 # update — the SYNC-AND-DEPLOY flow (2026-12): the sync phase is PLAIN
 # GIT (the origin-sync routing rule, 2026-11-28): USER_BRANCH_FLOW —
 # fetch, then the mainline fast-forward (a leftover working branch
@@ -533,12 +547,24 @@ SUB_DIRTY := $(foreach s,$(DEPS_SUBMODULES) on-deploy/.local/share/on-deploy,$(s
 # the FULL build+install run (depends chases every configured submodule
 # to its tracked branch tip — the always-latest guarantee; its
 # SUB_DIRTY guard skips loudly when a checkout is dirty or unpushed).
+# The residual submodules (outside system.depends and the on-deploy
+# bootstrap) follow the RECORDED gitlink — plain submodule sync +
+# update --init, RES_SUB_DIRTY-guarded (see RESIDUAL_SUBMODULES).
 # Toolchain assurance only when a check says missing (a headless update
 # must not demand a root grant for a no-op).
 #
 update:
 	@head_before=$$(git rev-parse HEAD); \
 	$(USER_BRANCH_FLOW); \
+	if [ -n "$(RESIDUAL_SUBMODULES)" ]; then \
+		if [ -n "$(RES_SUB_DIRTY)" ]; then \
+			echo "update: residual submodule checkouts dirty/unpushed — left as-is"; \
+		else \
+			echo "update: residual submodules — sync + update to the recorded gitlink"; \
+			git submodule sync -- $(RESIDUAL_SUBMODULES); \
+			git submodule update --init -- $(RESIDUAL_SUBMODULES); \
+		fi; \
+	fi; \
 	if [ "$$(git rev-parse HEAD)" != "$$head_before" ]; then \
 		echo "update: state moved — submodule sync + rebuild/redeploy"; \
 		$(SELF) depends; \
