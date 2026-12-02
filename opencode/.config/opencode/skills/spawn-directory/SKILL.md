@@ -46,7 +46,7 @@ park phase ("press any key to close") runs.
 
 ## NEVER write `exec bash -l` in the command string
 
-launch_alacritty wraps the command as `bash -ic "paused-for-dismiss_idle
+launch_alacritty wraps the command as `bash -ic "pause-on-exit
 <cmd>"`. `exec bash -l` replaces the wrapper with a NON-interactive
 login bash — it runs ~/.bash_profile and exits, and the terminal closes
 with it immediately (no park, no key press). That pattern was for plain

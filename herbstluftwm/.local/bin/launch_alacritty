@@ -4,11 +4,11 @@
 # Pattern ported from the screencast plugin's single-shot terminal
 # (development/system screencast_scripts): the command runs under an
 # interactive bash inside the spawned terminal, delegated to
-# paused-for-dismiss_idle — when the command exits, the wrapper
+# pause-on-exit — when the command exits, the wrapper
 # reports the exit status and waits for a SINGLE key press ("press any
 # key to close"), then exits — and the terminal window closes with it.
 # Nothing lingers; while parked, the WM title reads
-# "paused-for-dismiss_idle <program that was run>".
+# "pause-on-exit <program that was run>".
 #
 # Usage: launch_alacritty [--floating] [--urgent] [--no-distract] [--bind] [-d <dir>] [-t <tag>] "<command>"
 #   TERMINAL overrides the terminal (default: alacritty).
@@ -21,7 +21,7 @@
 #                  shell (`bash -il`) in that directory.
 #
 #                  NEVER `exec bash -l` in the command string: the
-#                  wrapper runs `bash -ic "paused-for-dismiss_idle <cmd>"`,
+#                  wrapper runs `bash -ic "pause-on-exit <cmd>"`,
 #                  and `exec` replaces the wrapper with a NON-interactive
 #                  login bash — it runs ~/.bash_profile and exits, and
 #                  the terminal closes with it (no park, no key press).
@@ -73,9 +73,9 @@ case "${1:-}" in
 launch_alacritty — run a command string inside a spawned $TERMINAL (default:
 alacritty, overridden by the TERMINAL environment variable). The
 command runs under an interactive bash, delegated to
-paused-for-dismiss_idle; when it exits, the wrapper reports the
+pause-on-exit; when it exits, the wrapper reports the
 status and waits for one key press, then the terminal closes. While
-parked, the WM title reads "paused-for-dismiss_idle <program>".
+parked, the WM title reads "pause-on-exit <program>".
 
 Usage: launch_alacritty [--floating] [--urgent] [--no-distract] [-d <dir>] [-t <tag>] "<command>"
 
@@ -97,7 +97,7 @@ Options:
                  cd into <dir> first (a leading ~ is expanded); with
                  no command string, run an interactive login shell
                  there. Never `exec bash -l` in the command — the
-                 wrapper runs under `bash -ic "paused-for-dismiss_idle
+                 wrapper runs under `bash -ic "pause-on-exit
                  <cmd>"`, and `exec` replaces the wrapper with a
                  non-interactive login bash that exits immediately.
   -h, --help     show this help and exit
@@ -169,15 +169,15 @@ _first="${termclass:0:1}"; _rest="${termclass:1}"
 classpat="[${_first^}${_first,,}]${_rest}"
 
 # Interactive bash so the user's aliases and functions resolve. The
-# command string is %q-quoted and handed to paused-for-dismiss_idle
+# command string is %q-quoted and handed to pause-on-exit
 # (one argv = the whole command string): the wrapper runs the command,
 # reports the status, restores the
-# "paused-for-dismiss_idle <program>" title, and parks for ONE key
+# "pause-on-exit <program>" title, and parks for ONE key
 # press — the terminal closes naturally with the inner shell. The
 # .bashrcx DEBUG title trap prints the WRAPPER invocation into the WM
 # title (argv includes the program), never the raw park read.
 QUOTED=$(printf '%q' "$USER_CMD")
-INNER="paused-for-dismiss_idle $QUOTED"
+INNER="pause-on-exit $QUOTED"
 
 # The switches install one scoped `rule once` (class-matched via the
 # pattern derived above; maxage bounds the arm) BEFORE the spawn, so

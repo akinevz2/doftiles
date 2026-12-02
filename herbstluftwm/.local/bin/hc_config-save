@@ -10,7 +10,7 @@
 #      commit message, commits, and pushes.
 #
 # After the final push the routine exits — and the terminal parks in
-# paused-for-dismiss_idle, clearable with a SINGLE key press.
+# pause-on-exit, clearable with a SINGLE key press.
 #
 # Usage:
 #   hc_config-save            spawn the tiling window and run the routine
