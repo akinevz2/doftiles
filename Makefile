@@ -78,7 +78,7 @@ DEPS_MAKEFILE = -C $(CURDIR)/$(1) --no-print-directory -f \
 	.local/share/depends/$(1)/Makefile
 
 .PHONY: depends bootstrap trust toolchain submodules bun rustup force-upgrade configure livereload \
-	depends-% pins \
+	depends-% \
 	on-deploy \
 	install all stow wm bashrc \
 	restow unstow clean status services-check services-start \
@@ -125,49 +125,6 @@ depends:
 	# make and every checkout silently fell back to main.
 	git submodule foreach --quiet 'case " $(DEPS_SUBMODULES) " in *" $$sm_path "*) b=$$(git config -f .gitmodules --get submodule."$$displaypath".branch 2>/dev/null); [ -n "$$b" ] || b=main; git checkout -q -B "$$b" 2>/dev/null; true;; esac'
 	@$(SELF) on-deploy
-
-# pins — bump EVERY first-level submodule pin to the LATEST of its
-# branch tip, local or origin (2026-11): fetch, then per submodule
-# compare HEAD's branch tip against the origin tip — ancestry decides:
-# origin ahead → the checkout moves FORWARD onto origin (a plain
-# fast-forward checkout, never a backward drag); local ahead → the
-# checkout already IS the latest, only the PIN moves (this is the
-# complement of the SUB_DIRTY guard: instead of skipping the dance and
-# leaving a stale gitlink that later `submodule update` walks try to
-# "restore" backward — the get/got-source hook.sh failure — the pin is
-# raised to the local tip so the recorded state and the deployed
-# checkout agree). Diverged (neither contains the other) is skipped
-# LOUDLY — that needs a human merge, no automation guesses. Pin bumps
-# are staged and committed inline so `make update`'s install walk and
-# every later `make wm` restow rely on pins that match the checkouts.
-pins:
-	@git fetch --all --quiet 2>/dev/null || true; \
-	pins_changed=; \
-	git config -f .gitmodules --list | grep -F '.path=' | cut -d= -f2 | while read -r p; do \
-		[ -d "$$p" ] || continue; \
-		b=$$(git config -f .gitmodules --get submodule."$$p".branch 2>/dev/null); \
-		[ -n "$$b" ] || b=$$(git -C "$$p" rev-parse --abbrev-ref HEAD 2>/dev/null); \
-		[ -n "$$b" ] && [ "$$b" != "HEAD" ] || b=main; \
-		git -C "$$p" fetch --quiet origin 2>/dev/null || true; \
-		local=$$(git -C "$$p" rev-parse "refs/heads/$$b" 2>/dev/null) || continue; \
-		origin=$$(git -C "$$p" rev-parse "refs/remotes/origin/$$b" 2>/dev/null) || true; \
-		[ -n "$$origin" ] || { echo "pins: $$p — no origin/$$b, left at $$local"; continue; }; \
-		if git -C "$$p" merge-base --is-ancestor "$$origin" "$$local"; then target=$$local; \
-		elif git -C "$$p" merge-base --is-ancestor "$$local" "$$origin"; then target=$$origin; \
-		else echo "pins: $$p — DIVERGED from origin/$$b (local $$local, origin $$origin) — SKIPPED, merge by hand"; continue; fi; \
-		if [ "$$target" != "$$local" ]; then \
-			git -C "$$p" checkout -q -B "$$b" "origin/$$b" || { echo "pins: $$p — checkout refused (uncommitted state?) — left as-is"; continue; }; \
-			echo "pins: $$p — checkout advanced to origin/$$b ($$target)"; \
-		elif [ "$$target" != "$$(git rev-parse -q --verify "HEAD:$$p" 2>/dev/null)" ]; then \
-			echo "pins: $$p — pin raised to the LOCAL tip ($$target)"; \
-		else continue; fi; \
-		git add "$$p" && pins_changed=1; \
-	done; \
-	if git diff --cached --name-only -- $(PINS_PATHS) 2>/dev/null | grep -q .; then \
-		git commit -q -m "pins: bump submodules to the latest tips (local or origin)" && echo "pins: pin bumps committed"; \
-	else \
-		echo "pins: every submodule pin already at the latest (local or origin)"; \
-	fi
 
 # sudo — the pre-flight grant: the root-check lives here (recipes that
 # need root depend on this target). As root we just proceed; otherwise
@@ -281,8 +238,8 @@ help:
 	@echo "  depends-<pkg>  ONE submodule: toolchain check + scoped walk"
 	@echo "  unstow     drop the wm.depends stack's links"
 	@echo "  clean      drop the wm.depends stack's links"
-	@echo "  update     sync-and-deploy: commit local work in place,"
-	@echo "      rebase onto origin, submodule sync, build+install"
+	@echo "  update     sync-and-deploy: fetch + fast-forward to the"
+	@echo "      origin tip, submodule sync, build+install — never commits"
 	@echo "  commit     on-deploy contribute: report + sync + publish"
 	@echo "      dots + submodules (branching only on conflicts)"
 	@echo "  force-upgrade  pull + healing clean + the depends re-anchor/rebuild"
@@ -552,11 +509,6 @@ endef
 # so a package dropped from the manifests is dropped from every
 # machine flow (its checkout stays as-is on disk, untouched)
 DEPS_SUBMODULES := $(shell awk '!/^#/ && NF > 1 { for (i = 2; i <= NF; i++) print $$i }' $(CURDIR)/system.depends 2>/dev/null)
-
-# ALL first-level submodule paths (from .gitmodules): the pins walk's
-# scope — broader than DEPS_SUBMODULES (which is system.depends only).
-PINS_PATHS := $(shell git config --file $(CURDIR)/.gitmodules --list 2>/dev/null | grep -F '.path=' | cut -d= -f2)
-
 # TREE_DIRTY / SUB_DIRTY — the LOCAL state that must stay deployable
 # WITHOUT committing. TREE_DIRTY: uncommitted changes in the dots tree
 # itself (a rebase cannot proceed over them). SUB_DIRTY: a submodule
@@ -571,35 +523,36 @@ PINS_PATHS := $(shell git config --file $(CURDIR)/.gitmodules --list 2>/dev/null
 TREE_DIRTY := $(shell git status --porcelain --untracked-files=no 2>/dev/null | head -1)
 SUB_DIRTY := $(foreach s,$(DEPS_SUBMODULES) on-deploy/.local/share/on-deploy,$(shell test -d "$(s)" && git -C "$(s)" status --porcelain --untracked-files=no 2>/dev/null | head -1)$(shell test -d "$(s)" && git -C "$(s)" log --branches --not --remotes --oneline 2>/dev/null | head -1))
 
-# update — the SYNC-AND-DEPLOY flow (2026-11): the sync phase DELEGATES
-# to `on-deploy contribute --yes` (the single implementation — no
-# duplicated git logic here): fetch + inform (local changes, divergence,
-# submodule state), commit local work ONTO THE BRANCH IT WAS MADE ON
-# (no staging branches), rebase onto the origin tip — branching happens
-# only when the rebase would conflict (the divergent work moves to a
-# contribute/<ts> side branch, conflicts INDICATED) — then publish.
-# This recipe keeps only the DEPLOY concerns: the submodule sync +
-# the FULL build+install run when anything moved (behind origin or
-# local work existed), toolchain assurance only when a check says
-# missing (a headless update must not demand a root grant for a no-op).
+# update — the SYNC-AND-DEPLOY flow (2026-12): the sync phase is PLAIN
+# GIT (the origin-sync routing rule, 2026-11-28): USER_BRANCH_FLOW —
+# fetch, then the mainline fast-forward (a leftover working branch
+# rebases onto origin/main). NO contribute, NO pins, NEVER a commit —
+# update synchronises and deploys only; committing is the operator's
+# direct request (make commit / plain git). The state is ALWAYS checked
+# against origin's latest, and when anything moved the submodule sync +
+# the FULL build+install run (depends chases every configured submodule
+# to its tracked branch tip — the always-latest guarantee; its
+# SUB_DIRTY guard skips loudly when a checkout is dirty or unpushed).
+# Toolchain assurance only when a check says missing (a headless update
+# must not demand a root grant for a no-op).
 #
 update:
 	@head_before=$$(git rev-parse HEAD); \
-	$(ONDEPLOY_BIN) contribute --yes; \
-	$(SELF) pins; \
+	$(USER_BRANCH_FLOW); \
 	if [ "$$(git rev-parse HEAD)" != "$$head_before" ]; then \
 		echo "update: state moved — submodule sync + rebuild/redeploy"; \
 		$(SELF) depends; \
 		$(SELF) install YES=$(YES); \
 	else \
-		echo "update: nothing moved — skipping rebuild/redeploy"; \
+		echo "update: nothing moved — submodule sync only"; \
 		$(SELF) depends; \
 	fi; \
 	$(TIMEOUT_CMD) $(ONDEPLOY_BIN) toolchain --bun --check || $(SELF) bun FORCE=$(FORCE); \
 	$(TIMEOUT_CMD) $(ONDEPLOY_BIN) toolchain --rustup --check || $(SELF) rustup FORCE=$(FORCE)
 
-# commit — the push-side delegate: on-deploy contribute (see the
-# `update` comment; make update and make commit mirror it in parity).
+# commit — the push-side delegate: on-deploy contribute (DEPRECATED by
+# the origin-sync routing rule — plain git is the routing until its
+# replacement automatic contributing workflow exists).
 commit:
 	@$(CURDIR)/depends/.local/bin/dots-commit $(if $(YES),--auto) $(if $(MESSAGE),--message="$(MESSAGE)")
 

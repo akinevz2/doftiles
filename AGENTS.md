@@ -148,14 +148,15 @@ Layer contents:
 - `make stow-<pkg>` / `unstow-<pkg>` / `depends-<pkg>` — ONE package
   through on-deploy (`depends-<pkg>` honors toolchain checks loudly).
 - `make unstow` / `clean` — drop the WM_PACKAGES links.
-- `make update` — SYNC-AND-DEPLOY (2026-11): the sync phase DELEGATES
-  to `on-deploy contribute --yes` (the single implementation —
-  `make update` and `make commit` mirror it in parity: fetch, report,
-  commit local work onto its branch, rebase, branch only on conflict,
-  publish). This recipe keeps only the deploy concerns: when the state
-  moved, the submodule sync + the FULL build+install run automatically
-  (chaining `make update install` stays safe; install re-runs
-  idempotently); a no-op update skips install entirely.
+- `make update` — SYNC-AND-DEPLOY (2026-12): the sync phase is PLAIN
+  GIT (fetch + the mainline fast-forward; a leftover working branch
+  rebases onto origin/main) — NO contribute, NO pins, NEVER a commit:
+  committing is the operator's direct request. The state is ALWAYS
+  checked against origin's latest; when anything moved, the submodule
+  sync (depends — every configured submodule chases its tracked branch
+  tip) + the FULL build+install run automatically (chaining
+  `make update install` stays safe; install re-runs idempotently); a
+  no-op update still runs the submodule sync and skips install.
 - `make commit` — a thin delegate (`depends/.local/bin/dots-commit` →
   `on-deploy contribute`): the workflow is IMPLEMENTED in on-deploy's
   source (`src/commands/contribute.ts` + the presentation adapter
