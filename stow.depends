@@ -1,6 +1,5 @@
-# clipboard: wsl interop clipboard tools (to-clipboard / clipboard-in)
-blitch
 clipboard
+blitch
 compton
 depends
 dunst
@@ -22,4 +21,3 @@ get
 polytags
 polkit
 system-theme
-pipewire

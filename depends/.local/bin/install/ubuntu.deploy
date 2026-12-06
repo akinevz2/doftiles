@@ -26,6 +26,12 @@ case "$BINARY_NAME" in
     # pulseaudio-utils ships 'paplay' (the notification player behind
     # dunst-sound; the search never returns it — same reason)
     paplay) BINARY_NAME="pulseaudio-utils" ;;
+    # mesa-utils-bin ships 'glxinfo' (the search heuristic
+    # never matches — no shared substring)
+    glxinfo) BINARY_NAME="mesa-utils-bin" ;;
+    # x11-xserver-utils ships 'xset' (the search heuristic
+    # never matches — no shared substring)
+    xset) BINARY_NAME="x11-xserver-utils" ;;
 esac
 
 # b) Find the package that contains the binary using apt-cache
