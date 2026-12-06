@@ -91,3 +91,8 @@
 - three session units hardcode /home/kine in their Exec lines: herbst.service
       (ExecStartPost nested-display-init), wslg-clipboard-bridge.service,
       polkit-agent.service. Seventeen tracked files contain the path in all.
+- polybar/.config/polybar/config.ini:56-60 names five fonts (Fira Code,
+      FontAwesome, Siji, unifont, Noto Sans Symbols); none is installed here,
+      all fall back to DejaVu Sans, and no manifest names a font package.
+- polybar/.local/bin/polyctl:12-13: reload kills every polybar process and
+      starts the bar without silencing its output.
