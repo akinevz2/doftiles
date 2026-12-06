@@ -1,0 +1,15 @@
+#!/bin/bash
+# polkit-agent — exec the first available polkit agent. Distro packages
+# install the binary OUTSIDE PATH (/usr/lib/...), so the resolver's
+# command -v check cannot see it; this stowed wrapper is the PATH-stable
+# binary the session depends on (distro-version agnostic).
+for c in \
+    /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 \
+    /usr/lib/x86_64-linux-gnu/libexec/polkit-kde-authentication-agent-1 \
+    /usr/bin/mate-polkit \
+    /usr/bin/lxpolkit \
+    /usr/lib/x86_64-linux-gnu/xfce4/xfce-polkit; do
+    [ -x "$c" ] && exec "$c"
+done
+echo "polkit-agent: no agent binary found" >&2
+exit 1
