@@ -233,6 +233,4 @@ install through the platform package manager when missing — bun through
 `on-deploy toolchain --bun` and the rust toolchain through
 `on-deploy toolchain --rustup`; `--check` verifies without installing.
 
-For more, see [AGENTS.md](AGENTS.md) — the detailed agent-facing guide (the
-package table, the service model, and the accumulated quirks) — and the misc
-documentation in `docs/`.
+For contributing, see [AGENTS.md](AGENTS.md). It is a guide for coding agents, not a deployment guide. To deploy, follow the Deployment section above; for the design notes, start at [docs/README.md](docs/README.md).
