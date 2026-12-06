@@ -75,5 +75,6 @@ alias o="$EDITOR"
 alias odot="$EDITOR $NEW_WINDOW"
 
 # AI/Development
-alias letsgo="opencode --continue"
+# letsgo is a script (shell/.local/bin/letsgo): it recalls the saved
+# workspace on a fresh session, else continues the last OpenCode session.
 alias plan="task"

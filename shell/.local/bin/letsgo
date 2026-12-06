@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# letsgo — open the workspace.
+#
+# On a FRESH window-manager session (exactly one window, and it is the
+# terminal this runs in) the saved workspace is recalled instead:
+# hc_context-recall rebuilds the tags, frames and terminals from the last
+# hc_save-context snapshot. In every other case this is the former
+# `letsgo` alias: it continues the last OpenCode conversation of the
+# current directory (`opencode --continue`).
+#
+# Without a window manager, or without a snapshot to recall, the default
+# applies as well.
+set -uo pipefail
+
+TERMINAL_CLASSES="alacritty st st-256color xterm xterm-256color kitty wezterm"
+SNAP_FILE="${XDG_CACHE_HOME:-$HOME/.cache}/herbstluftwm/context.json"
+
+# the single window of a fresh session is a terminal: print its class
+fresh_session_class() {
+    local wid
+    command -v herbstutil >/dev/null 2>&1 || return 1
+    [ -n "${DISPLAY:-}" ] || return 1
+    [ "$(timeout 5 herbstutil attr clients 2>/dev/null | jq -r '.children | length')" = 1 ] || return 1
+    wid=$(timeout 5 herbstutil attr clients 2>/dev/null | jq -r '.children[0] | rtrimstr(".")')
+    [ -n "$wid" ] || return 1
+    timeout 5 herbstutil attr "clients.$wid" 2>/dev/null | jq -r '.attributes.class // empty'
+}
+
+class=$(fresh_session_class) || class=""
+is_terminal=""
+if [ -n "$class" ]; then
+    for want in $TERMINAL_CLASSES; do
+        [ "$(printf '%s' "$class" | tr "[:upper:]" "[:lower:]")" = "$want" ] && is_terminal=1
+    done
+fi
+
+if [ -n "$is_terminal" ] && [ -r "$SNAP_FILE" ] && command -v hc_context-recall >/dev/null 2>&1; then
+    printf 'letsgo: fresh session, recalling the saved workspace\n'
+    hc_context-recall
+    exit $?
+fi
+
+exec opencode --continue "$@"
