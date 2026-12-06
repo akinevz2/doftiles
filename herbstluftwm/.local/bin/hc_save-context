@@ -173,7 +173,7 @@ for wid in $(herbstutil attr clients | jq -r '.children[]' | tr -d '.'); do
     session_id=""
     cwd=""
     child_pid=$(pgrep -P "$pid" 2>/dev/null | head -n 1)
-    oc_pid=$(proc_find "$pid" '(^|/)opencode( |$)' 3) || oc_pid=""
+    oc_pid=$(proc_find "$pid" '^(.*/)?opencode(\.exe)?( |$)' 3) || oc_pid=""
     if [ -n "$oc_pid" ]; then
         kind=opencode
         session_id=$(proc_cmd "$oc_pid" | grep -oE -- '(^| )-s [A-Za-z0-9_]+' | cut -d' ' -f3 || true)

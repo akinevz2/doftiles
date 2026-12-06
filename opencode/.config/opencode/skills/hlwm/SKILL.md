@@ -304,3 +304,37 @@ recurse. Hard rules learned 2026-11-20/21:
 - **Cleanup after a kill:** `pkill -9 -f bunli; pkill -9 -f "make build"`,
   then `free -h` to confirm; `git checkout -- <lockfiles>`; then the
   rebuild under a timeout.
+
+## 9. Ending a session: `/logoff`
+
+The session can be saved, ended and rebuilt. Three shell commands in
+`~/dots/herbstluftwm/.local/bin` do it, and the `/logoff` command drives
+them:
+
+- **`hc_save-context save`** writes `~/.cache/herbstluftwm/context.json`:
+  per tag the layout tree (splits as proportions, frame layouts, window
+  order), per window what relaunching it needs (an OpenCode terminal's
+  session id and directory, a plain terminal's directory), plus the tag
+  order, monitor geometry and the focused tag and window. Reads go through
+  herbstutil and herbstclient only.
+- **`hc_context-recall`** rebuilds a snapshot: windows already on a tag are
+  minimized, the saved layout is loaded, each saved window is relaunched
+  into its frame (`opencode -s <session>` or a shell in its directory),
+  and the minimized windows are restored into the last frame that received
+  one. It never switches the viewed tag or closes a window. `--dry-run`
+  prints the plan.
+- **`hc_session-logoff`** prepares the end of a session: it saves, interrupts
+  every other OpenCode session that is still working, lists the processes
+  running inside terminals (ended only with `--terminate`), lists every
+  other window, saves again, and ends with a verdict. Exit status 0 means
+  nothing is left running; 1 means something is.
+
+**When the user asks to end, shut down or log off:** run `/logoff` (or
+`hc_session-logoff` directly), relay the report, and say the session can
+be ended ONLY when the tool's last line says so. Processes running inside
+terminals are not restored — a terminal comes back in its directory with
+an idle shell — so never pass `--terminate` without the user's consent.
+
+This command is the one place a session is allowed to be wound down. It
+still never ends the session, the window manager or a service itself:
+that stays with the user (see section 0).

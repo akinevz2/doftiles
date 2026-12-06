@@ -1,0 +1,253 @@
+#!/usr/bin/env bash
+# hc_session-logoff
+# The orderly end of a session: save the workspace, stop the work that is
+# still running, and report what is left before the session is ended.
+#
+# In this order:
+#   1. SAVE — hc_save-context writes the workspace snapshot (layouts,
+#      OpenCode sessions, terminal directories) that hc_context-recall
+#      rebuilds later.
+#   2. INTERRUPT — every other OpenCode session that is still working is
+#      interrupted (its conversation is kept; nothing is deleted). The
+#      session this command runs in is left alone.
+#   3. PROCESSES — for every terminal, the processes running inside its
+#      shell are listed. They are NOT part of the snapshot: a terminal is
+#      restored to its directory only. With --terminate they are ended
+#      first, so each terminal is left with an idle shell.
+#   4. OTHER WINDOWS — every non-terminal window is listed, since work in
+#      a graphical application cannot be saved or restored from here.
+#   5. SAVE again, so the snapshot shows the state the session ends in.
+#
+# The command never ends the session itself and never closes a window.
+#
+# Usage:
+#   hc_session-logoff              save, interrupt, report
+#   hc_session-logoff --terminate  also end the processes running inside
+#                                  terminals (after the report of step 3)
+#   hc_session-logoff --dry-run    report only: no save, no interrupt,
+#                                  nothing ended
+#   hc_session-logoff --wait N     seconds a process gets to exit before
+#                                  it is forced (default 5)
+#   hc_session-logoff -h/--help    show this help
+#
+# Exit status: 0 when nothing is left running except this session's own
+# work; 1 when something is still running (listed under "still running").
+set -uo pipefail
+
+DISPLAY=${DISPLAY:-localhost:0.0}
+export DISPLAY
+
+dry=0
+terminate=0
+wait_secs=5
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --dry-run) dry=1 ;;
+        --terminate) terminate=1 ;;
+        --wait) wait_secs="${2:?--wait needs a number}"; shift ;;
+        -h|--help)
+            end=$(grep -nE '^[^#[:space:]]' "$0" | head -n 1 | cut -d: -f1)
+            sed -n "2,$((end - 1))p" "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "hc_session-logoff: unknown argument: $1 (try -h)" >&2
+            exit 2
+ ;;
+    esac
+    shift
+done
+
+TERMINAL_CLASSES="alacritty st st-256color xterm xterm-256color kitty wezterm"
+SELF_SESSION="${OPENCODE_SESSION_ID:-}"
+leftovers=0
+
+note_leftover() {
+    leftovers=$((leftovers + 1))
+    printf 'still running: %s\n' "$1"
+}
+
+proc_cmd() {
+    { tr '\0' ' ' 2>/dev/null < "/proc/$1/cmdline" || true; } | cut -c1-110
+}
+
+proc_cwd() {
+    { readlink "/proc/$1/cwd" 2>/dev/null || true; } | head -n 1
+}
+
+# every descendant of process $1, one "pid<TAB>command" line each
+descendants() {
+    local p
+    for p in $(pgrep -P "$1" 2>/dev/null); do
+        printf '%s\t%s\n' "$p" "$(proc_cmd "$p")"
+        descendants "$p"
+    done
+}
+
+
+# an OpenCode program is one whose EXECUTABLE is called opencode (a mere
+# mention of the word in a command line, e.g. a directory name, is not)
+proc_is_opencode() {
+    case "$(proc_cmd "$1" | cut -d' ' -f1)" in
+        opencode|opencode.exe|*/opencode|*/opencode.exe) return 0 ;;
+    esac
+    return 1
+}
+
+# the first descendant of $1 that is an OpenCode program (empty if none)
+opencode_descendant() {
+    local p
+    for p in $(descendants "$1" | cut -f1); do
+        proc_is_opencode "$p" && { printf '%s' "$p"; return 0; }
+    done
+    return 1
+}
+
+# ---- 1. save -----------------------------------------------------------------
+if [ "$dry" -eq 0 ]; then
+    if snap=$(hc_save-context save 2>&1); then
+        printf 'saved: %s\n' "$(printf '%s\n' "$snap" | tail -n 1)"
+    else
+        printf 'save FAILED:\n%s\n' "$snap" >&2
+        note_leftover "the workspace snapshot could not be written"
+    fi
+else
+    printf 'dry run: nothing is saved, interrupted or ended\n'
+fi
+
+# ---- 2. interrupt the OpenCode sessions that are still working ---------------
+printf '\n== OpenCode sessions ==\n'
+if command -v opencode >/dev/null 2>&1 || [ -x "$HOME/.bun/bin/opencode" ]; then
+    opc=$(command -v opencode || printf '%s/.bun/bin/opencode' "$HOME")
+    sessions=$(timeout 30 "$opc" api session.list 2>/dev/null \
+        | jq -r '(if type == "array" then . else (.data // .) end)
+                 | .[] | select((.archived // false) | not)
+                 | [.id, (.title // "(untitled)")] | @tsv' 2>/dev/null)
+    running=0
+    idle=0
+    while IFS=$'\t' read -r sid title; do
+        [ -n "$sid" ] || continue
+        # a session is working while its last reply has no completion time
+        busy=$(timeout 30 "$opc" api session.message.list --param sessionID="$sid" 2>/dev/null \
+            | jq -r '[(.data // .)[] | select(.type == "assistant")] | .[-1]
+                     | if . == null then "idle" elif .time.completed then "idle" else "busy" end' 2>/dev/null)
+        if [ "$busy" != busy ]; then
+            idle=$((idle + 1))
+            continue
+        fi
+        if [ "$sid" = "$SELF_SESSION" ]; then
+            printf '  working, left alone (this session): %s\n' "$title"
+            continue
+        fi
+        running=$((running + 1))
+        if [ "$dry" -eq 1 ]; then
+            printf '  working, would be interrupted: %s\n' "$title"
+            note_leftover "OpenCode session: $title"
+            continue
+        fi
+        if timeout 30 "$opc" api session.interrupt --param sessionID="$sid" >/dev/null 2>&1; then
+            printf '  interrupted: %s\n' "$title"
+        else
+            printf '  could NOT be interrupted: %s\n' "$title"
+            note_leftover "OpenCode session: $title"
+        fi
+    done <<< "$sessions"
+    printf '  %d idle, %d working\n' "$idle" "$running"
+else
+    printf '  opencode is not available; sessions were not checked\n'
+fi
+
+# ---- 3. processes inside the terminals ---------------------------------------
+printf '\n== Terminals ==\n'
+terminal_count=0
+stray_count=0
+for wid in $(herbstutil attr clients 2>/dev/null | jq -r '.children[] | rtrimstr(".")'); do
+    attrs=$(herbstutil attr "clients.$wid" 2>/dev/null) || continue
+    cls=$(printf '%s' "$attrs" | jq -r '.attributes.class // ""')
+    is_terminal=""
+    for want in $TERMINAL_CLASSES; do
+        [ "$(printf '%s' "$cls" | tr "[:upper:]" "[:lower:]")" = "$want" ] && is_terminal=1
+    done
+    [ -n "$is_terminal" ] || continue
+    terminal_count=$((terminal_count + 1))
+    pid=$(printf '%s' "$attrs" | jq -r '.attributes.pid // empty')
+    tag=$(printf '%s' "$attrs" | jq -r '.attributes.tag // "?"')
+    title=$(printf '%s' "$attrs" | jq -r '.attributes.title // ""' | cut -c1-60)
+    minimized=$(printf '%s' "$attrs" | jq -r 'if .attributes.minimized then " (minimized)" else "" end')
+    [ -n "$pid" ] || { printf '  [%s] "%s"%s: no process known\n' "$tag" "$title" "$minimized"; continue; }
+
+    oc_pid=$(opencode_descendant "$pid") || oc_pid=""
+    if [ -n "$oc_pid" ]; then
+        # an OpenCode terminal is restored through its session
+        printf '  [%s] "%s"%s: OpenCode terminal, directory %s\n' "$tag" "$title" "$minimized" "$(proc_cwd "$oc_pid")"
+        continue
+    fi
+    shell_pid=$(pgrep -P "$pid" 2>/dev/null | head -n 1)
+    cwd=$([ -n "$shell_pid" ] && proc_cwd "$shell_pid" || printf '?')
+    running=$( [ -n "$shell_pid" ] && descendants "$shell_pid" || true)
+    if [ -z "$running" ]; then
+        printf '  [%s] "%s"%s: idle shell in %s\n' "$tag" "$title" "$minimized" "$cwd"
+        continue
+    fi
+    printf '  [%s] "%s"%s: shell in %s\n' "$tag" "$title" "$minimized" "$cwd"
+    ended=0
+    while IFS=$'\t' read -r p cmd; do
+        [ -n "$p" ] || continue
+        stray_count=$((stray_count + 1))
+        if [ "$terminate" -eq 1 ] && [ "$dry" -eq 0 ]; then
+            kill -TERM "$p" 2>/dev/null
+            waited=0
+            while kill -0 "$p" 2>/dev/null && [ "$waited" -lt $((wait_secs * 10)) ]; do
+                sleep 0.1
+                waited=$((waited + 1))
+            done
+            kill -0 "$p" 2>/dev/null && kill -KILL "$p" 2>/dev/null
+            if kill -0 "$p" 2>/dev/null; then
+                printf '     process %s could NOT be ended: %s\n' "$p" "$cmd"
+                note_leftover "process $p in terminal \"$title\": $cmd"
+            else
+                printf '     ended: %s\n' "$cmd"
+                ended=$((ended + 1))
+            fi
+        else
+            printf '     running: %s (pid %s, in %s)%s\n' "$cmd" "$p" "$(proc_cwd "$p")" \
+                "$([ "$terminate" -eq 1 ] && printf ' — would be ended' || printf ' — not ended (use --terminate)')"
+            [ "$terminate" -eq 1 ] || note_leftover "process $p in terminal \"$title\": $cmd"
+        fi
+    done <<< "$running"
+done
+printf '  %d terminal(s), %d process(es) running inside them\n' "$terminal_count" "$stray_count"
+
+# ---- 4. other windows ---------------------------------------------------------
+printf '\n== Other windows (work here is not saved or restored) ==\n'
+other=0
+for wid in $(herbstutil attr clients 2>/dev/null | jq -r '.children[] | rtrimstr(".")'); do
+    attrs=$(herbstutil attr "clients.$wid" 2>/dev/null) || continue
+    cls=$(printf '%s' "$attrs" | jq -r '.attributes.class // ""')
+    is_terminal=""
+    for want in $TERMINAL_CLASSES; do
+        [ "$(printf '%s' "$cls" | tr "[:upper:]" "[:lower:]")" = "$want" ] && is_terminal=1
+    done
+    [ -z "$is_terminal" ] || continue
+    other=$((other + 1))
+    printf '  [%s] %s: "%s"\n' \
+        "$(printf '%s' "$attrs" | jq -r '.attributes.tag // "?"')" \
+        "$cls" "$(printf '%s' "$attrs" | jq -r '.attributes.title // ""' | cut -c1-60)"
+done
+printf '  %d other window(s)\n' "$other"
+
+# ---- 5. save again ------------------------------------------------------------
+if [ "$dry" -eq 0 ]; then
+    snap=$(hc_save-context save 2>&1) || note_leftover "the final workspace snapshot could not be written"
+fi
+
+# ---- result -------------------------------------------------------------------
+printf '\n== Result ==\n'
+if [ "$leftovers" -eq 0 ]; then
+    printf 'Nothing is left running apart from this session. The workspace is saved; hc_context-recall rebuilds it later.\n'
+    printf 'THE SESSION CAN NOW BE ENDED FROM YOUR SIDE.\n'
+    exit 0
+fi
+printf '%d thing(s) still running (see "still running" above).\n' "$leftovers"
+printf 'The session should NOT be ended yet.\n'
+exit 1
