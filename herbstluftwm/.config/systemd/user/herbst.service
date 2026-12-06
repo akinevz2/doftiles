@@ -11,23 +11,28 @@ Requires=check-x-server.service
 Requires=xwayland.service
 StartLimitIntervalSec=60
 StartLimitBurst=3
-TimeoutStartSec=10
 
 [Service]
 Type=simple
+TimeoutStartSec=10
 # DISPLAY is inherited from the user manager environment, set by
 # check-x-server (on-deploy detect-server --persist-to-systemd) — no
-# hardcoded display here. The probe itself now UNSETS the WSLg-seeded
-# :0 before probing (check-x-server ExecStartPre), so the persisted
-# winner is the authoritative server (VcXsrv at localhost:0.0).
+# hardcoded display here: EVERY session unit (dunst, compton, ...) reads
+# the same manager value, so a per-unit DISPLAY= here leaves them on
+# another server. The probe unsets the WSLg-seeded :0 before probing
+# (check-x-server ExecStartPre) and prefers the Xwayland session :1
+# (xwayland.service starts BEFORE the probe), else the reachable
+# server (VcXsrv at localhost:0.0).
 # WSLg exposes a Wayland socket (wayland-0) that dual-backend apps like
-# rofi 2.0 autodetect; force the whole WM session onto X11/VcXsrv.
-Environment=DISPLAY=:1
+# rofi 2.0 autodetect; force the whole WM session onto X11.
 Environment=XDG_SESSION_TYPE=x11
 UnsetEnvironment=WAYLAND_DISPLAY
 ExecStart=/usr/bin/herbstluftwm
-Restart=on-failure
-RestartSec=3
+# NO automatic restart (session doctrine, 2026-12): the WM is not
+# relaunched on exit — when the X server goes away (the Xwayland window
+# closed from the Windows desktop, Requires=xwayland) the session ends
+# with it. A relaunch is the operator's: make services-start.
+
 
 # the WM reload doctrine: `herbstclient reload` re-reads the autostart
 # IN PROCESS — the binary (and every client window) survives; a binary

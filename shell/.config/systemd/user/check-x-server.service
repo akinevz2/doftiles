@@ -39,6 +39,14 @@ UnsetEnvironment=WAYLAND_DISPLAY
 # unit each boot while the WM needed localhost:0.0).
 ExecStartPre=/bin/sh -c 'systemctl --user unset-environment DISPLAY'
 ExecStart=/bin/sh -c 'exec %h/.local/bin/on-deploy detect-server --persist-to-systemd'
+# WSLg AUDIO: the WSLg PulseAudio server is reachable only through its
+# socket (unix:/mnt/wslg/PulseServer) — the default client route
+# ($XDG_RUNTIME_DIR/pulse/native -> /mnt/wslg/runtime-dir/pulse) is
+# owned by the WSLg uid (700), so a user with another uid gets
+# "Connection refused" and the session has NO sound. Point the whole
+# user session at the socket; on a machine without WSLg (the socket
+# absent) nothing is set and the local sound server applies.
+ExecStartPost=/bin/sh -c '[ -S /mnt/wslg/PulseServer ] && systemctl --user set-environment PULSE_SERVER=unix:/mnt/wslg/PulseServer || true'
 RemainAfterExit=yes
 Restart=on-failure
 RestartSec=1

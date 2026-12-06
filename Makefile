@@ -469,8 +469,16 @@ services-headless-drop:
 	systemctl --user daemon-reload
 
 restart: wm services-check
+	@# the display is RE-RESOLVED first (check-x-server persists it for
+	@# every session unit), then the units that read it are relaunched:
+	@# the X server, the WM + its error notifier, and the units that
+	@# INHERIT the manager DISPLAY (dunst, compton render on the
+	@# resolved server — a stale manager value leaves them on another
+	@# display, e.g. WSLg's own :0)
 	@systemctl --user daemon-reload
+	@systemctl --user restart check-x-server.service
 	@systemctl --user restart xwayland.service herbst.service hc_send-error-daemon.service
+	@systemctl --user restart dunst.service compton.service
 
 # ── reporting / maintenance ───────────────────────────────────────────
 # status — a READ verb: no submodule fetch, no build, no restow. The

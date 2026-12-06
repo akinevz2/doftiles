@@ -6,11 +6,10 @@
 Description=herbstluftwm error notifier (journal follow -> dunst)
 
 [Service]
+# DISPLAY is inherited from the user manager environment (check-x-server).
 Type=simple
-Environment=DISPLAY=:1
 ExecStart=/usr/bin/env bash %h/.local/bin/hc_send-error-daemon
-Restart=on-failure
-RestartSec=3
+# NO automatic restart (session doctrine, 2026-12): see herbst.service.
 
 [Install]
 WantedBy=default.target

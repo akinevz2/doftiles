@@ -1,17 +1,17 @@
 # ~/.config/systemd/user/xwayland.service
 [Unit]
 Description=Xwayland session on :1
-# Must run before WM to ensure X server is ready and DISPLAY is set
-After=check-x-server.service
+# This unit PROVIDES the :1 server, so it names the display. It starts
+# BEFORE the display probe (check-x-server): the probe prefers :1 on WSL
+# and waits for a reachable server — ordered the other way round each
+# unit would wait for the other (the probe for :1, this unit for the
+# probe). On a machine where this unit is not enabled the ordering
+# line is inert.
+Before=check-x-server.service
 
 [Service]
 Type=simple
-# Explicitly set the display for the Xwayland session
 Environment=DISPLAY=:1
-# Use a minimal shell to launch the Xwayland instance if necessary, or just ensure the environment is set
-# NOTE: Depending on how WSLg/Xwayland is launched (e.g., via a shell script/wrapper),
-# this might just need to ensure the environment is set, not necessarily start the daemon here.
-# Assuming a simple shell launch for robustness.
 ExecStart=Xwayland -fullscreen -geometry 2560x1440 :1
 
 [Install]
