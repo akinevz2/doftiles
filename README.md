@@ -119,18 +119,41 @@ git branch --show-current    # → kine (after the first personalization)
 git push origin kine         # the user branch is pushed like any other
 ```
 
-`make update` completes the model:
+There are two ways to receive work, and they answer different questions:
 
 ```bash
-make update   # fetch, then:
-              #   user branch exists → git rebase origin/main  (the machine's
-              #     personalization replays on top of the latest mainline)
-              #   no user branch     → plain mainline fast-forward
+make update   # THE SNAPSHOT — what main agrees is usable:
+              #   fetch, then:
+              #     user branch exists → git rebase origin/main  (the machine's
+              #       personalization replays on top of the latest mainline)
+              #     no user branch     → plain mainline fast-forward
+              #   then every submodule moves to the commit main RECORDS
+              #   (never a branch tip), and the build+install run
 ```
 
-A rebase conflict is the only hand-intervention point: resolve the manifest,
-`git rebase --continue`. There is no skip-worktree anywhere — the working
+```bash
+make ff-to-development   # THE BLEEDING EDGE — the latest main of every repo:
+                         #   on main, switch to the user branch (id -un) and
+                         #     make it track origin/main
+                         #   commit the local changes (dots, then each
+                         #     submodule onto its own branch)
+                         #   rebase dots onto origin/main and each submodule
+                         #     onto its branch tip; record the new submodule
+                         #     commits as a "pins:" commit
+                         #   build + stow from the rebased checkouts
+                         #   NEVER pushes: review, then
+                         #     git push -u origin kine   # merge request vs main
+```
+
+A rebase conflict is the only hand-intervention point: resolve it,
+`git rebase --continue` (in a submodule: also `git add <submodule>` in
+`~/dots`), and re-run. There is no skip-worktree anywhere — the working
 tree stays clean, and `git status` tells the truth.
+
+`make update` leaves the submodules untouched (and says so) while
+anything is uncommitted or unpushed — commit it, or let
+`make ff-to-development` commit it for you. `DEPLOY=0` skips the
+closing build+stow of `ff-to-development`.
 
 ### The verbs
 
@@ -140,7 +163,8 @@ tree stays clean, and `git status` tells the truth.
 | `on-deploy`      | sync the on-deploy sources, rebuild the binary when stale, deploy it via stow (see above) |
 | `toolchain`      | `on-deploy toolchain --bun` — the language toolchains the per-package Makefiles build with (`YES=1` runs non-interactively; `on-deploy toolchain --check` fails fast, installing nothing) |
 | `install` / `wm` / `all` | configure, conflict-safe restow (`preserve --only $(stow.depends)`), the per-package rules, and `stow -R` of the `stow.depends` stack |
-| `update`         | safe pull: fetch, rebase the user branch onto `origin/main` (or fast-forward main), submodule sync + the bootstrap build |
+| `update`         | the snapshot: fetch, rebase the user branch onto `origin/main` (or fast-forward main), every submodule at its recorded commit, then build + install |
+| `ff-to-development` | the bleeding edge: commit the local changes (dots + submodules), rebase onto `origin/main` and each submodule's branch tip, record the pins, build + stow — never pushes (`DEPLOY=0` skips the build) |
 | `services-*`     | `services.depends` unit control via `on-deploy services` (`check`/`start`/`stop`/`restart`; non-interactive runs require `YES=1`) |
 | `status`         | the `check` + `services status` + credentials reminder                                       |
 

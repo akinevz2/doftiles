@@ -8,7 +8,7 @@ unset WAYLAND_DISPLAY
 # in SYN-SENT (bind-ghosted port 6000). Capture before, restore after.
 _unit_display=${DISPLAY:-}
 source ${HOME}/.exports
-DISPLAY=${_unit_display:-$DISPLAY}
+DISPLAY=${DISPLAY:-${_unit_display:-}}
 unset _unit_display
 
 export local=${HOME}/.local/bin

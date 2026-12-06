@@ -6,9 +6,12 @@ Description=herbstluftwm window manager (inside VcXsrv)
 # poll that used to be an ExecStartPre here lives THERE now, as the
 # generalized detectDisplay probe retry loop).
 After=check-x-server.service
+After=xwayland.service
 Requires=check-x-server.service
+Requires=xwayland.service
 StartLimitIntervalSec=60
 StartLimitBurst=3
+TimeoutStartSec=10
 
 [Service]
 Type=simple
@@ -19,6 +22,7 @@ Type=simple
 # winner is the authoritative server (VcXsrv at localhost:0.0).
 # WSLg exposes a Wayland socket (wayland-0) that dual-backend apps like
 # rofi 2.0 autodetect; force the whole WM session onto X11/VcXsrv.
+Environment=DISPLAY=:1
 Environment=XDG_SESSION_TYPE=x11
 UnsetEnvironment=WAYLAND_DISPLAY
 ExecStart=/usr/bin/herbstluftwm

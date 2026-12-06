@@ -1,0 +1,18 @@
+# ~/.config/systemd/user/xwayland.service
+[Unit]
+Description=Xwayland session on :1
+# Must run before WM to ensure X server is ready and DISPLAY is set
+After=check-x-server.service
+
+[Service]
+Type=simple
+# Explicitly set the display for the Xwayland session
+Environment=DISPLAY=:1
+# Use a minimal shell to launch the Xwayland instance if necessary, or just ensure the environment is set
+# NOTE: Depending on how WSLg/Xwayland is launched (e.g., via a shell script/wrapper),
+# this might just need to ensure the environment is set, not necessarily start the daemon here.
+# Assuming a simple shell launch for robustness.
+ExecStart=Xwayland -fullscreen -geometry 2560x1440 :1
+
+[Install]
+WantedBy=default.target

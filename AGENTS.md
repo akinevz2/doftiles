@@ -93,6 +93,17 @@ Every manifest is ONE file (stows, wm, system, services):
   branch a rebase onto origin/main (a rebase CONFLICT is the volition
   point: resolve by hand, `git rebase --continue`), or simply switch
   to main and fast-forward — lockstep doctrine keeps machines on main.
+- **Two receive flows (2026-12)**: `make update` delivers the
+  SNAPSHOT — every submodule at the commit `origin/main` RECORDS
+  (plain `submodule sync` + `update --init`, never `--remote`);
+  uncommitted/unpushed state leaves the submodules untouched.
+  `make ff-to-development` delivers the BLEEDING EDGE for developers:
+  it switches main to the user branch (`id -un`, tracking
+  `origin/main`), COMMITS the local changes (dots, then each
+  submodule onto its tracked branch), rebases dots onto `origin/main`
+  and each submodule onto its branch tip, records the gitlinks in a
+  `pins:` commit, and builds with `SYNC=0`. It NEVER pushes — the
+  operator pushes the user branch and opens the merge request.
 
 Layer contents:
 - stows — the stow package list (space-separated lines, `#` comments);
@@ -152,11 +163,19 @@ Layer contents:
   GIT (fetch + the mainline fast-forward; a leftover working branch
   rebases onto origin/main) — NO contribute, NO pins, NEVER a commit:
   committing is the operator's direct request. The state is ALWAYS
-  checked against origin's latest; when anything moved, the submodule
-  sync (depends — every configured submodule chases its tracked branch
-  tip) + the FULL build+install run automatically (chaining
-  `make update install` stays safe; install re-runs idempotently); a
-  no-op update still runs the submodule sync and skips install.
+  checked against origin's latest; every submodule then moves to its
+  RECORDED gitlink (the snapshot) unless local uncommitted/unpushed
+  changes exist; when anything moved the FULL build+install runs
+  (chaining `make update install` stays safe; install re-runs
+  idempotently); a no-op update still runs the build step.
+- `make ff-to-development` — the developer receive flow (see The two
+  receive flows): the ONLY recipe that commits on the user's behalf
+  (local changes, dots + submodules) and the only one that moves
+  submodules to their branch tips; NEVER pushes. A rebase conflict is
+  the volition point. `DEPLOY=0` skips the closing build+stow.
+- Knob `SYNC=0` (`make depends SYNC=0`, `make stow SYNC=0`): build
+  from the checkouts as they are — the submodule sync/`--remote`
+  dances of `depends`/`on-deploy` are skipped.
 - `make commit` — a thin delegate (`depends/.local/bin/dots-commit` →
   `on-deploy contribute`): the workflow is IMPLEMENTED in on-deploy's
   source (`src/commands/contribute.ts` + the presentation adapter
@@ -441,8 +460,10 @@ NOT stowed, NOT tracked by dots git, and never enters any deploy flow
 10. **Submodules track their upstream branches** (.gitmodules, 2026-11):
     each submodule declares `branch = main`, so
     `git submodule update --remote` follows the upstream branch rather
-    than a frozen SHA. `make update` still fast-forwards only when
-    upstream advanced; nested assets stay untouched by routine
+    than a frozen SHA. ROUTINE flows (`make update`) check out the
+    RECORDED commit — the snapshot main agrees on; only
+    `make ff-to-development` (and the `depends`/`submodules` targets)
+    follow the branch tips. Nested assets stay untouched by routine
     flows unless deliberately bumped.
 11. **polyframes owns the rofi menus** (`tags`, `hidden`, `windows`,
     `launch`, `switcher-menu`, `window-menu` subcommands — the WM

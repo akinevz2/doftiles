@@ -57,6 +57,13 @@ F := $(if $(filter 1,$(FORCE)),-f,)
 TIMEOUT ?=
 TIMEOUT_CMD := $(if $(TIMEOUT),timeout $(TIMEOUT),)
 
+# SYNC=0 — build from the checkouts AS THEY ARE: the depends / on-deploy
+# submodule dances (sync + update --remote + reattach) are SKIPPED, so
+# a checkout carrying rebased local work is neither moved nor reset.
+# ff-to-development ends with SYNC=0 builds; the default (SYNC=1) is
+# the plain depends/on-deploy behaviour.
+SYNC ?= 1
+
 # WHEN CONFIGURE RUNS (the install target): only on a CLEAN-INSTALL (no
 # recorded doftiles.conf yet), when a required manifest/recorded-conf
 # file is modified or conflicting (post-rebase UU/DD noise included),
@@ -83,7 +90,7 @@ DEPS_MAKEFILE = -C $(CURDIR)/$(1) --no-print-directory -f \
 	install all stow wm bashrc \
 	restow unstow clean status services-check services-start \
 	services-stop services-headless services-headless-drop \
-	restart update help add-packages
+	restart update ff-to-development help add-packages
 
 # ── depends ────────────────────────────────────────────────────────────
 # PHASE 1 of the bootstrap: submodules at their tracked-branch tips
@@ -105,7 +112,9 @@ depends:
 	# each submodule's branch tip; the bare (non-recursive) update
 	# stops at the first level — nested submodules are skipped (they
 	# take a very long time to update every time).
-	@if [ -n "$(SUB_DIRTY)" ]; then \
+	@if [ "$(SYNC)" = "0" ]; then \
+		echo "depends: SYNC=0 — the submodule sync/re-anchor is SKIPPED (building from the local checkouts)"; \
+	elif [ -n "$(SUB_DIRTY)" ]; then \
 		echo "depends: UNCOMMITTED changes — the submodule sync/re-anchor is SKIPPED (the local checkouts are the testable state)"; \
 	elif [ -n "$(DEPS_SUBMODULES)" ]; then \
 		git submodule sync -- $(DEPS_SUBMODULES); \
@@ -240,6 +249,10 @@ help:
 	@echo "  clean      drop the wm.depends stack's links"
 	@echo "  update     sync-and-deploy: fetch + fast-forward to the"
 	@echo "      origin tip, submodule sync, build+install — never commits"
+	@echo "  ff-to-development  developer flow: commit the local changes"
+	@echo "      (dots + submodules), rebase onto origin/main + each"
+	@echo "      submodule's tip, record the pins — never pushes;"
+	@echo "      the user branch tracks origin/main (DEPLOY=0: no build)"
 	@echo "  commit     on-deploy contribute: report + sync + publish"
 	@echo "      dots + submodules (branching only on conflicts)"
 	@echo "  force-upgrade  pull + healing clean + the depends re-anchor/rebuild"
@@ -298,7 +311,9 @@ on-deploy:
 	@# checkout the dance is SKIPPED (update --remote would drag the
 	@# checkout backward onto its origin tip) — the local checkout is
 	@# what gets built and deployed, testable without committing.
-	@if [ -n "$(SUB_DIRTY)" ]; then \
+	@if [ "$(SYNC)" = "0" ]; then \
+		echo "on-deploy: SYNC=0 — the checkout dance is SKIPPED (building from the local checkout)"; \
+	elif [ -n "$(SUB_DIRTY)" ]; then \
 		echo "on-deploy: UNCOMMITTED changes — the checkout dance is SKIPPED (building from the local checkout)"; \
 	else \
 		git submodule sync -- on-deploy/.local/share/on-deploy && \
@@ -454,7 +469,8 @@ services-headless-drop:
 	systemctl --user daemon-reload
 
 restart: wm services-check
-	@$(TIMEOUT_CMD) $(ONDEPLOY_BIN) services restart --yes
+	@systemctl --user daemon-reload
+	@systemctl --user restart xwayland.service herbst.service hc_send-error-daemon.service
 
 # ── reporting / maintenance ───────────────────────────────────────────
 # status — a READ verb: no submodule fetch, no build, no restow. The
@@ -556,25 +572,93 @@ RES_SUB_DIRTY := $(strip $(foreach s,$(RESIDUAL_SUBMODULES),$(shell test -d "$(s
 update:
 	@head_before=$$(git rev-parse HEAD); \
 	$(USER_BRANCH_FLOW); \
-	if [ -n "$(RESIDUAL_SUBMODULES)" ]; then \
-		if [ -n "$(RES_SUB_DIRTY)" ]; then \
-			echo "update: residual submodule checkouts dirty/unpushed — left as-is"; \
-		else \
-			echo "update: residual submodules — sync + update to the recorded gitlink"; \
-			git submodule sync -- $(RESIDUAL_SUBMODULES); \
-			git submodule update --init -- $(RESIDUAL_SUBMODULES); \
-		fi; \
+	if [ -n "$(TREE_DIRTY)$(SUB_DIRTY)" ] || [ -n "$(RES_SUB_DIRTY)" ]; then \
+		echo "update: local uncommitted/unpushed changes — the submodules are left as-is"; \
+	else \
+		echo "update: submodules — sync + update to the recorded gitlinks (the origin snapshot)"; \
+		git submodule sync; \
+		git submodule update --init; \
 	fi; \
 	if [ "$$(git rev-parse HEAD)" != "$$head_before" ]; then \
-		echo "update: state moved — submodule sync + rebuild/redeploy"; \
-		$(SELF) depends; \
+		echo "update: state moved — rebuild/redeploy"; \
+		$(SELF) depends SYNC=0; \
 		$(SELF) install YES=$(YES); \
 	else \
-		echo "update: nothing moved — submodule sync only"; \
-		$(SELF) depends; \
+		echo "update: nothing moved — the submodule build only"; \
+		$(SELF) depends SYNC=0; \
 	fi; \
 	$(TIMEOUT_CMD) $(ONDEPLOY_BIN) toolchain --bun --check || $(SELF) bun FORCE=$(FORCE); \
 	$(TIMEOUT_CMD) $(ONDEPLOY_BIN) toolchain --rustup --check || $(SELF) rustup FORCE=$(FORCE)
+
+# ff-to-development — the DEVELOPER flow (the counterpart of update):
+# receive the bleeding edge of every repo and leave the tree READY TO
+# PUSH as one branch + a merge request. NEVER pushes (publishing is
+# the operator's `git push`). DEPLOY=0 skips the closing build+stow.
+#   1. dots: on main, create/switch to the USER branch (id -un); set
+#      its upstream to origin/main (the merge-request base)
+#   2. dots: COMMIT the local modifications (tracked changes + the
+#      untracked files; ignored paths and embedded repos stay out)
+#   3. dots: rebase the user branch onto origin/main (a CONFLICT is the
+#      volition point: resolve, git rebase --continue, re-run)
+#   4. every submodule: COMMIT its local modifications onto a branch,
+#      attach the checkout to its tracked branch (the .gitmodules
+#      branch, else the upstream default, else main), then rebase that
+#      branch onto origin/<branch> — the tip + the local work on top
+#   5. dots: RECORD the new submodule commits (the gitlinks) as one
+#      "pins:" commit, so the branch describes the exact snapshot
+#   6. build + stow from the rebased checkouts (SYNC=0: nothing is
+#      moved or reset under the local work)
+ff-to-development:
+	@set -e; \
+	user=$$(id -un); \
+	git fetch origin; \
+	cur=$$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true); \
+	if [ -z "$$cur" ]; then \
+		echo "ff-to-development: detached HEAD — checkout a branch first" >&2; exit 2; \
+	fi; \
+	if [ "$$cur" = "main" ]; then \
+		git checkout -q -B "$$user" main; cur=$$user; \
+		echo "ff-to-development: switched main -> the user branch '$$user'"; \
+	fi; \
+	git branch --set-upstream-to=origin/main "$$cur" >/dev/null; \
+	echo "ff-to-development: '$$cur' tracks origin/main"; \
+	git add -u; \
+	for f in $$(git ls-files -o --exclude-standard); do \
+		[ -e "$$f/.git" ] || git add -- "$$f"; \
+	done; \
+	git diff --cached --quiet || { git commit -q -m "dots: local changes (ff-to-development)"; echo "ff-to-development: committed the local changes in dots"; }; \
+	echo "ff-to-development: rebasing $$cur onto origin/main"; \
+	git rebase origin/main; \
+	git submodule sync; \
+	git submodule update --init; \
+	git submodule foreach --quiet ' \
+		b=$$(git config -f "$(CURDIR)/.gitmodules" --get submodule."$$name".branch 2>/dev/null); \
+		[ -n "$$b" ] || { b=$$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null); b=$${b#origin/}; }; \
+		[ -n "$$b" ] || b=main; \
+		git fetch -q origin || echo "ff-to-development: FETCH FAILED in $$sm_path — using the last-known origin/$$b"; \
+		tb=""; \
+		if [ -n "$$(git status --porcelain --untracked-files=no | head -1)" ]; then \
+			git add -u; \
+			tb=$$(git symbolic-ref --quiet --short HEAD 2>/dev/null); \
+			if [ -z "$$tb" ]; then tb="local/$$(git rev-parse --short HEAD)"; git checkout -q -b "$$tb"; fi; \
+			git commit -q -m "dots: local changes (ff-to-development)" \
+				&& echo "ff-to-development: committed the local changes in $$sm_path (on $$tb)"; \
+		fi; \
+		git checkout -q -B "$$b" || { echo "ff-to-development: cannot attach $$sm_path to $$b — left as-is" >&2; exit 1; }; \
+		case "$$tb" in local/*) git branch -q -D "$$tb" 2>/dev/null || true;; esac; \
+		if git rev-parse -q --verify "origin/$$b" >/dev/null; then \
+			out=$$(git rebase "origin/$$b" 2>&1) || { \
+				echo "$$out" >&2; \
+				echo "ff-to-development: REBASE CONFLICT in $$sm_path — resolve there and: git rebase --continue; then (in dots) git add $$sm_path; then re-run make ff-to-development" >&2; \
+				exit 1; }; \
+			echo "ff-to-development: $$sm_path — $$b at $$(git rev-parse --short HEAD), origin/$$b at $$(git rev-parse --short origin/$$b)"; \
+		else \
+			echo "ff-to-development: $$sm_path — no origin/$$b on the remote (not rebased)"; \
+		fi; true'; \
+	git add -- $$(git submodule foreach --quiet 'echo $$sm_path' | grep -v '^Entering\|^path='); \
+	git diff --cached --quiet || { git commit -q -m "pins: submodules at their origin tips (ff-to-development)"; echo "ff-to-development: recorded the new submodule commits"; }; \
+	echo "ff-to-development: $$cur is ready — review, then: git push -u origin $$cur  (merge request against main)"; \
+	if [ "$(DEPLOY)" != "0" ]; then $(SELF) stow SYNC=0; fi
 
 # commit — the push-side delegate: on-deploy contribute (DEPRECATED by
 # the origin-sync routing rule — plain git is the routing until its

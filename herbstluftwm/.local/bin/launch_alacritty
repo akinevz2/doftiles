@@ -61,8 +61,9 @@
 
 set -euo pipefail
 
-DISPLAY=${DISPLAY:-localhost:0.0}
-export DISPLAY
+# NOTE: Hardcoded DISPLAY override was removed to rely on systemd/shell environment
+# DISPLAY=${DISPLAY:-localhost:0.0}
+# export DISPLAY
 unset WAYLAND_DISPLAY
 
 hc() { herbstclient "$@"; }

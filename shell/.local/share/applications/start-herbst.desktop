@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Start Herbstluftwm (WSLg)
+Comment=Launches herbstluftwm session on Xwayland :1
+Exec=/home/kine/.local/bin/start-herbst.sh
+Icon=system-run
+Terminal=true
+Categories=Utility;Desktop;
