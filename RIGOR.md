@@ -102,3 +102,22 @@
       it, stop tracking the file, then scrub the history (needs approval).
 - shell/.config/exports:9,11,15 sets GIT_EDITOR, VIEW and VISUAL to VS Code
       unconditionally, while shell/.shellx.rc:19-24 picks EDITOR by detection.
+- Makefile has no default goal: bare `make` runs `depends` (a submodule sync)
+      instead of showing help.
+- README.md:174 gives the package-makefile location as .local/state/depends/;
+      all 21 live under .local/share/depends/<pkg>/Makefile.
+- README.md:223 sends readers to AGENTS.md as the detailed guide; AGENTS.md
+      now defers to the dots-reference skill, which only OpenCode loads.
+- AGENTS.md deprecates the make commit route; Makefile:693 and
+      depends/.local/bin/dots-commit still provide it.
+- stow.depends lists `get` twice; stow.depends and wm.depends carry no header
+      comment (wm.depends is positional: binaries, session, target).
+- wsl/.local/bin/firefox:38 prints $FFEXE, which the script never sets.
+- opt-in service packages novnc, x11vnc, xrdp, xvfb (not in any manifest):
+      install exits 1 when the unit is not linked, Restart=on-failure, and
+      dependencies on each other are undeclared. x11vnc runs without a
+      password (localhost only); xrdp sets crypt_level=low and prompts for
+      credentials the VNC backend does not check; xvfb listens on TCP without
+      authentication.
+- pipewire is in no manifest since a40fc811, yet ~/.config/pipewire is still
+      linked on this machine: dropping a package leaves its links behind.
