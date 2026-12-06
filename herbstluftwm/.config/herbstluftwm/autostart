@@ -325,7 +325,7 @@ APPSWITCHER="rofi -modi windowcd -show windowcd -theme ${ROFITHEME}"
 # The WM-env TERMINAL: exports.d feeds interactive shells only - the
 # systemd-launched WM never sources it, so herbctl terminal fell back
 # to its alacritty default. Exported HERE it reaches every hlwm spawn.
-export TERMINAL="${TERMINAL:-wrapped-kitty}"
+export TERMINAL="${TERMINAL:-alacritty}"
 herb setenv TERMINAL "$TERMINAL"
 
 # terminal - herbctl terminal is the TERMINAL launcher; the rofi
