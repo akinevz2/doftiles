@@ -71,3 +71,20 @@
       config names the maintainer's three accounts (one default), so a new
       user deploys someone else's mail identity; no secrets are included |
       guard: none
+## notes (appended while the co-study run was in progress; the ten slots above
+## are full - these extend existing findings and are candidates for the next
+## round)
+- U10 also covers mutt/.config/mutt/muttrc (name and sender address) and
+      oama/.config/oama/config.yaml (the GPG key id that encrypts tokens).
+- U3 also covers job-search-mcp: a third-party submodule with no adapter
+      makefile, not in the stow list, absent from the README.
+- U2 also covers AGENTS.md: it places the *-mcp-wrapper scripts in an `agents`
+      package; they are in the opencode package.
+- opencode/.config/opencode/opencode.jsonc: three MCP server commands hardcode
+      /home/kine; the aws-mcp entry sits beside `servers` instead of inside it;
+      the same three servers are also defined in ~/development/opencode.json.
+- opencode/.config/opencode/cli.json sets session permissions to autoaccept.
+- herbstutil and herbctl adapter makefiles carry an orphan "deploy contract"
+      echo block attached to .PHONY, which never runs.
+- novnc/.config/systemd/user/novnc.service: install exits 1 when the unit is
+      not linked, and the unit has Restart=on-failure. Package is opt-in only.
