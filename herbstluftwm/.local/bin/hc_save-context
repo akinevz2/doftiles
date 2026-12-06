@@ -99,3 +99,139 @@ else
     echo "hc_save-context: no clients captured — keeping previous $(basename "$MAP_FILE")" >&2
 fi
 echo "$MAP_FILE"
+
+# ---- the full snapshot: context.json ------------------------------
+# Everything a recall needs to rebuild the workspace. The tsv above stays
+# the simple, human-readable roster; this file adds, per tag, the layout
+# tree exactly as herbstluftwm prints it (splits as PROPORTIONS, frame
+# layouts, window order, so it scales to any monitor), and per client
+# what relaunching it requires: an OpenCode terminal records its session
+# id and directory, a plain terminal its working directory. Reads go
+# through herbstutil (object tree) and herbstclient (single values); no X
+# tools.
+
+SNAP_FILE="$CACHE_DIR/context.json"
+snap_tmp="$SNAP_FILE.tmp"
+clients_tmp="$SNAP_FILE.clients.tmp"
+layouts_tmp="$SNAP_FILE.layouts.tmp"
+monitors_tmp="$SNAP_FILE.monitors.tmp"
+: > "$clients_tmp"
+: > "$layouts_tmp"
+: > "$monitors_tmp"
+
+# the command line of a process, argument separators flattened to spaces
+proc_cmd() {
+    tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null
+}
+
+# the first descendant of $1 (at most $3 levels down) whose command line
+# matches the extended regex $2; prints its pid, fails when there is none
+proc_find() {
+    local p found
+    for p in $(pgrep -P "$1" 2>/dev/null); do
+        if proc_cmd "$p" | grep -qE -- "$2"; then
+            printf '%s\n' "$p"
+            return 0
+        fi
+        if [ "$3" -gt 1 ]; then
+            found=$(proc_find "$p" "$2" "$(( $3 - 1 ))") || continue
+            printf '%s\n' "$found"
+            return 0
+        fi
+    done
+    return 1
+}
+
+wid_attr() {
+    herbstclient attr "clients.$1.$2" 2>/dev/null || printf ''
+}
+
+for wid in $(herbstutil attr clients | jq -r '.children[]' | tr -d '.'); do
+    tag=$(wid_attr "$wid" tag)
+    [ -n "$tag" ] || continue
+    cls=$(wid_attr "$wid" class)
+    if [ "$all" -ne 1 ]; then
+        found=""
+        for want in $TERMINAL_CLASSES; do
+            case "$(printf '%s' "$cls" | tr "[:upper:]" "[:lower:]")" in
+                "$want") found=1; break ;;
+            esac
+        done
+        [ -n "$found" ] || continue
+    fi
+    pid=$(wid_attr "$wid" pid)
+    # what runs inside the terminal: an OpenCode session, or a shell
+    kind=terminal
+    session_id=""
+    cwd=""
+    child_pid=$(pgrep -P "$pid" 2>/dev/null | head -n 1)
+    oc_pid=$(proc_find "$pid" '(^|/)opencode( |$)' 3) || oc_pid=""
+    if [ -n "$oc_pid" ]; then
+        kind=opencode
+        session_id=$(proc_cmd "$oc_pid" | grep -oE -- '(^| )-s [A-Za-z0-9_]+' | cut -d' ' -f3 || true)
+        child_pid=$oc_pid
+    fi
+    [ -n "$child_pid" ] && cwd=$(readlink "/proc/$child_pid/cwd" 2>/dev/null || printf '')
+    # an OpenCode window started with --continue carries no id on its command
+    # line: resolve it by its title AND directory against the session list
+    # (one match only; an ambiguous or missing match records no id)
+    if [ "$kind" = opencode ] && [ -z "$session_id" ] && [ -n "$cwd" ]; then
+        session_id=$(timeout 20 opencode api session.list 2>/dev/null | jq -r \
+            --arg title "$(wid_attr "$wid" title | sed 's/^OC | //')" --arg dir "$cwd" \
+            '(if type == "array" then . else (.data // .) end)
+             | map(select(.title == $title and .location.directory == $dir))
+             | if length == 1 then .[0].id else "" end' || true)
+    fi
+    child_cmd=$(proc_cmd "$child_pid" | cut -d' ' -f1)
+    child_cmd=$(basename "$child_cmd" 2>/dev/null || printf '')
+    jq -cn \
+        --arg wid "$wid" --arg tag "$tag" --arg cls "$cls" \
+        --arg inst "$(wid_attr "$wid" instance)" \
+        --arg title "$(wid_attr "$wid" title)" \
+        --arg pid "$pid" \
+        --argjson floating "$(printf '%s' "$(wid_attr "$wid" floating_effectively)" | jq -R 'if . == "true" then true else false end')" \
+        --arg floating_geometry "$(wid_attr "$wid" floating_geometry)" \
+        --arg content_geometry "$(wid_attr "$wid" content_geometry)" \
+        --arg kind "$kind" --arg session_id "$session_id" \
+        --arg cwd "$cwd" --arg child_cmd "$child_cmd" \
+        '{wid: $wid, tag: $tag, class: $cls, instance: $inst, title: $title,
+          pid: ($pid | tonumber?), floating: $floating,
+          floating_geometry: $floating_geometry, content_geometry: $content_geometry,
+          kind: $kind, session_id: $session_id, cwd: $cwd, child_cmd: $child_cmd}' \
+        >> "$clients_tmp"
+done
+
+# tags in order, each with its layout tree (the window ids inside are the
+# keys of "clients" above; a recall drops them and loads the empty frames)
+for t in $(herbstutil attr tags | jq -r '.children[] | rtrimstr(".")' | grep -xE '[0-9]+'); do
+    tag=$(herbstclient attr "tags.$t.name" 2>/dev/null) || continue
+    [ -n "$tag" ] || continue
+    jq -cn --arg tag "$tag" --arg tree "$(herbstclient dump "$tag")" \
+        '{($tag): $tree}' >> "$layouts_tmp"
+done
+tags_json="[$(for t in $(herbstutil attr tags | jq -r '.children[] | rtrimstr(".")' | grep -xE '[0-9]+'); do
+    printf '%s' "$(herbstclient attr "tags.$t.name" 2>/dev/null)" | jq -Rs .
+done | paste -sd, -)]"
+
+for mon in $(herbstutil attr monitors | jq -r '.children[]' | tr -d '.'); do
+    jq -cn --arg index "$mon" \
+        --arg geometry "$(herbstclient attr "monitors.$mon.geometry" 2>/dev/null)" \
+        --arg content_geometry "$(herbstclient attr "monitors.$mon.content_geometry" 2>/dev/null)" \
+        '{index: ($index | tonumber?), geometry: $geometry, content_geometry: $content_geometry}' \
+        >> "$monitors_tmp"
+done
+
+jq -n \
+    --arg saved_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    --arg focused_tag "$(herbstclient attr tags.focus.name 2>/dev/null)" \
+    --arg focused_wid "$(herbstclient attr clients.focus.winid 2>/dev/null)" \
+    --argjson tags "${tags_json:-[]}" \
+    --slurpfile layouts "$layouts_tmp" --slurpfile monitors "$monitors_tmp" \
+    --slurpfile clients "$clients_tmp" \
+    '{saved_at: $saved_at, focused_tag: $focused_tag, focused_wid: $focused_wid,
+      tags: $tags, monitors: $monitors, layouts: ($layouts | add // {}),
+      clients: ($clients | map({key: .wid, value: del(.wid)}) | from_entries)}' \
+    > "$snap_tmp"
+rm -f "$clients_tmp" "$layouts_tmp" "$monitors_tmp"
+mv "$snap_tmp" "$SNAP_FILE"
+echo "$SNAP_FILE"
