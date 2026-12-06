@@ -40,3 +40,18 @@
 - docs name only files, targets and services that exist.
 - success is announced only after the effect is verified.
 ## findings
+- [ ] U1 | Makefile livereload | a routine reload restarted xwayland and so
+      stopped herbst and every unit bound to it; fixed in da4ff1e5, not yet
+      run on the live session | guard: none
+- [ ] U2 | README.md:1-150 | describes a branch model, a VcXsrv display setup
+      and a scripts/ directory that no longer match the repo; one heading is
+      empty and its text sits under another section | guard: none
+- [ ] U3 | README.md Packages table | 11 top-level directories are never
+      mentioned, so a new user cannot tell what they deploy | guard: none
+- [ ] U4 | */.config/systemd/user/*.service | four unit descriptions say
+      "inside VcXsrv" while the session runs nested in WSLg | guard: none
+- [ ] U5 | compton/.config/compton/README_IMPLEMENTATION.md | tells the
+      reader to copy files by hand from a hardcoded /home/kine path, and
+      names helper scripts that are not in the package | guard: none
+- [ ] U6 | docs/ | six documents, no index, and DEPOT.md still carries
+      unfilled [prose: ...] placeholders | guard: none
