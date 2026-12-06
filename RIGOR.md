@@ -88,3 +88,6 @@
       echo block attached to .PHONY, which never runs.
 - novnc/.config/systemd/user/novnc.service: install exits 1 when the unit is
       not linked, and the unit has Restart=on-failure. Package is opt-in only.
+- three session units hardcode /home/kine in their Exec lines: herbst.service
+      (ExecStartPost nested-display-init), wslg-clipboard-bridge.service,
+      polkit-agent.service. Seventeen tracked files contain the path in all.
