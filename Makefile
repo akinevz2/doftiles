@@ -683,7 +683,7 @@ DESCRIBE_BYTES ?= 60000
 describe:
 	@git diff --cached --quiet && { \
 		echo "describe: nothing staged — stage the changes first (git add -p)" >&2; exit 2; }; \
-	opencode run "$(if $(MODEL),--model $(MODEL),)" \
+	opencode run --agent explore "$(if $(MODEL),--model $(MODEL),)" \
 		"You are writing a git commit message. Below is the staged diff of the repository '$$(git rev-parse --show-toplevel)'. Reply with ONLY the commit message: a summary line of at most 72 characters in the imperative mood, then, only if the change needs it, a blank line and a short body explaining what changed and why. No markdown code fences, no preamble, no explanation of your process. If the diff is truncated, describe what is shown." \
 		"STAGED DIFF:" "$$(git diff --cached | head -c $(DESCRIBE_BYTES))"
 
