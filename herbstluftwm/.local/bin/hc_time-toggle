@@ -75,6 +75,7 @@ hc lock
 trap 'herbstclient unlock' EXIT INT TERM
 hc rule once class="$CLASS" floating=on focus=off
 hc spawn dclock \
+	-fn '-adobe-helvetica-medium-r-normal--0-0-0-0-p-0-iso8859-1' \
 	-geometry "$CLOCK_SIZE-0-$CLOCK_PAD_DOWN" \
 	-fg "$CLOCK_FG" \
 	-led_off "$CLOCK_LED_OFF" \
