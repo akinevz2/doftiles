@@ -53,7 +53,7 @@ alias exports="$EDITOR $HOME/.config/exports && source $HOME/.config/exports"
 alias dots="cd $HOME/dots && tree -aL 2 -I '.git' $HOME/dots 2&>/dev/null || ls -AL ./**"
 alias bin="cd $HOME/.local/bin && ls -ralA --color=always |less -R"
 
-alias opencodec="$EDITOR --new-window $HOME/dots $HOME/.config/opencode/opencode.json"
+alias opencodec="$EDITOR $HOME/dots $HOME/.config/opencode/opencode.json"
 alias mail="himalaya"
 
 alias development="cd $HOME/development && ls -l */ && git status"
