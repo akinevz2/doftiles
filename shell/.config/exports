@@ -16,7 +16,6 @@ export EDITOR="vim"
 # VISUAL beats EDITOR for bash's C-x C-e (edit-and-execute-command): the
 # Windows `code` wrapper detaches, so readline would read back an empty
 # buffer instantly. Keep it a blocking terminal editor.
-export VISUAL="code"
 
 export BUNPATH="${HOME}/.bun/bin"
 export PATH="$LOCAL_BIN:$BUNPATH:$PATH"
