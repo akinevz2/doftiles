@@ -55,3 +55,7 @@
       names helper scripts that are not in the package | guard: none
 - [ ] U6 | docs/ | six documents, no index, and DEPOT.md still carries
       unfilled [prose: ...] placeholders | guard: none
+- [ ] U7 | get/.local/share/depends/get/Makefile:70 | the deployed got is a
+      hard link into the submodule checkout, so a submodule update that
+      replaces the file leaves the old content until link runs again; not
+      checked whether a routine deploy re-runs link | guard: none
