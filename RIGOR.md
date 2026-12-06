@@ -63,3 +63,7 @@
       depend on toolchain, and it depends on link, which needs on-deploy: on a
       fresh machine bun or on-deploy is missing and the failure is cryptic |
       guard: none
+- [ ] U9 | herbstutil/.local/share/depends/herbstutil/Makefile:103-121 | the
+      trust step run by make bootstrap approves every blocked install script
+      in every submodule without asking, and reports it only afterwards |
+      guard: none
