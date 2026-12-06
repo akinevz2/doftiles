@@ -1,18 +1,23 @@
-# ~/.config/systemd/user/xwayland.service
 [Unit]
-Description=Xwayland session on :1
-# This unit PROVIDES the :1 server, so it names the display. It starts
-# BEFORE the display probe (check-x-server): the probe prefers :1 on WSL
-# and waits for a reachable server — ordered the other way round each
-# unit would wait for the other (the probe for :1, this unit for the
-# probe). On a machine where this unit is not enabled the ordering
-# line is inert.
-Before=check-x-server.service
+# ~/.config/systemd/user/xwayland.service — the WSLg X server PROBE.
+# Doctrine (2026-12): the WM runs on WSLg's OWN Xwayland at :0 — the
+# system distro owns /tmp/.X11-unix/X0 (its Weston composites straight
+# into the Windows RDP session), so we NEVER spawn a competing local
+# Xwayland (a local bind on :0 cannot succeed; a :1 would split the
+# session). This unit only VERIFIES the WSLg chain is reachable and
+# pins the display + audio server into the user manager environment
+# before herbst claims the session (Requires= from herbst.service).
+Description=WSLg X server probe: X0 socket + PulseServer reachability
+After=check-x-server.service
 
 [Service]
-Type=simple
-Environment=DISPLAY=:1
-ExecStart=Xwayland -fullscreen -geometry 2560x1440 :1
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c '[ -S /tmp/.X11-unix/X0 ] || { echo "probe: WSLg X0 socket missing" >&2; exit 1; }'
+ExecStart=/bin/sh -c '[ -S /mnt/wslg/PulseServer ] || { echo "probe: WSLg PulseServer socket missing" >&2; exit 1; }'
+# Both sockets live: pin the WSLg display and audio server for every
+# session unit (dunst, compton, terminals inherit the same values).
+ExecStart=/bin/sh -c 'systemctl --user set-environment DISPLAY=localhost:0.0 PULSE_SERVER=unix:/mnt/wslg/PulseServer'
 
 [Install]
 WantedBy=default.target
