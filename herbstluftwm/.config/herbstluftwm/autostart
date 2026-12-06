@@ -9,10 +9,17 @@ export local=${HOME}/.local/bin
 
 # X DPI: WSLg reports its screen as 169mm x 127mm, which reads as ~384
 # DPI; X11 apps that scale from the monitor's physical size (alacritty)
-# then draw everything about 3.5x too large. The panel is a 27" 1440p
-# (109 PPI); pin the resource to 96 so 12pt means what it does under
-# kitty. Idempotent: merged on every reload.
-echo "Xft.dpi: 96" | xrdb -merge 2>/dev/null || true
+# then draw everything about 3.5x too large. This panel is a 27" 1440p
+# (109 PPI) and 96 keeps 12pt at its conventional size. The value is the
+# X_DPI record of doftiles.conf (`make configure` — "display DPI", or
+# `on-deploy configure --dpi N`); unset or malformed means the 96 default.
+# Idempotent: merged on every reload.
+X_DPI=$(
+    [ -r "${HOME}/.config/doftiles.conf" ] && . "${HOME}/.config/doftiles.conf" 2>/dev/null
+    printf '%s' "${X_DPI:-96}"
+)
+case "$X_DPI" in ''|*[!0-9]*) X_DPI=96 ;; esac
+echo "Xft.dpi: $X_DPI" | xrdb -merge 2>/dev/null || true
 
 herb() {
     herbstclient "$@"
