@@ -100,3 +100,5 @@
       tracked, holds a 45-character `token`, was pushed to origin/main, and
       the repository is PUBLIC. The token was not printed or tested. Rotate
       it, stop tracking the file, then scrub the history (needs approval).
+- shell/.config/exports:9,11,15 sets GIT_EDITOR, VIEW and VISUAL to VS Code
+      unconditionally, while shell/.shellx.rc:19-24 picks EDITOR by detection.
