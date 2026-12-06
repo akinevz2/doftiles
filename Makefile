@@ -784,7 +784,7 @@ livereload: wm
 				herbstclient reload 2>/dev/null \
 					&& echo "herbst: reloaded (binary kept)" \
 					|| echo "herbst: no WM? reload FAIL" >&2;; \
-			check-x-server) :;; \
+			check-x-server|xwayland) :;; \
 			*) \
 				systemctl --user try-reload-or-restart --no-block $$u 2>/dev/null \
 					&& echo "$$u: reload" \
