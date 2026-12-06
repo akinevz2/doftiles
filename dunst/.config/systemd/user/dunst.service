@@ -1,6 +1,6 @@
 # ~/.config/systemd/user/dunst.service
 [Unit]
-Description=Dunst notification daemon (inside VcXsrv)
+Description=Dunst notification daemon (X11 session)
 After=check-x-server.service herbst.service
 Requires=check-x-server.service
 Requires=basic.target

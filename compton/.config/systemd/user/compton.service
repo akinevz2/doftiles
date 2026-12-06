@@ -1,5 +1,5 @@
 [Unit]
-Description=compton compositor (inside VcXsrv)
+Description=compton compositor (X11 session)
 After=check-x-server.service herbst.service
 Requires=check-x-server.service
 Requires=basic.target
