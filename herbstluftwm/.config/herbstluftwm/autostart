@@ -315,7 +315,12 @@ APPLAUNCHER="${HOME}/.local/bin/herbctl launch"
 SCREENSHOTTER="scrot"
 APPSWITCHER="rofi -modi windowcd -show windowcd -theme ${ROFITHEME}"
 
-# terminal — `herbctl terminal` is the $TERMINAL launcher; the rofi
+# The WM-env TERMINAL: exports.d feeds interactive shells only - the
+# systemd-launched WM never sources it, so herbctl terminal fell back
+# to its alacritty default. Exported HERE it reaches every hlwm spawn.
+export TERMINAL="${TERMINAL:-kitty}"
+
+# terminal - herbctl terminal is the TERMINAL launcher; the rofi
 # WM command selector lives on $Mod-c (`herbctl open`)
 keyreg $Mod-Return          spawn ~/.local/bin/herbctl terminal
 

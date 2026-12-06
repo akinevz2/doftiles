@@ -1,1 +1,4 @@
-check-x-server herbst dunst compton hc_send-error-daemon polkit-agent
+# Units are enabled and started in this order by make services-check.
+# xwayland is the nested :1 provider (Before=check-x-server); the
+# clipboard bridge rides the herbst session (BindsTo).
+xwayland check-x-server herbst wslg-clipboard-bridge dunst hc_send-error-daemon polkit-agent
