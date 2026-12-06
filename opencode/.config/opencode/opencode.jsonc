@@ -36,7 +36,7 @@
     "webfetch": "allow",
     "websearch": "allow",
     "edit": {
-      "~/.*/**": "deny",
+      "~/.*/**": "ask",
       "~/.aliases": "ask",
       "~/.exports": "ask",
       "*.env": "deny",
