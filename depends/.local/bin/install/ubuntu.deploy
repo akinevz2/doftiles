@@ -32,6 +32,9 @@ case "$BINARY_NAME" in
     # x11-xserver-utils ships 'xset' (the search heuristic
     # never matches — no shared substring)
     xset) BINARY_NAME="x11-xserver-utils" ;;
+    # 'xwayland' package ships the Xwayland binary (case-sensitive
+    # exact-match fails; the substring heuristic cannot match either)
+    Xwayland) BINARY_NAME="xwayland" ;;
 esac
 
 # b) Find the package that contains the binary using apt-cache
