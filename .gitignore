@@ -87,3 +87,6 @@ opencode/.config/notion/
 
 # the development repo (its own git remote; stow is not involved)
 /development
+
+# credentials live outside git: the Poolside token file is local only
+poolside/.config/poolside/credentials.json
