@@ -3,7 +3,6 @@ blitch
 compton
 depends
 dunst
-get
 herbctl
 herbstluftwm
 herbstutil
@@ -17,7 +16,6 @@ polyframes
 poolside
 shell
 wsl
-get
 polytags
 polkit
 system-theme

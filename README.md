@@ -36,8 +36,6 @@ make toolchain    # on-deploy toolchain --bun (or --rustup for the rust side)
 make install      # configure + preserve (conflict resolver) + per-package rules + status
 ```
 
-### The `make on-deploy` rule — the binary refresh
-
 ### Windows 11 Pro WSL2: VcXsrv prerequisite
 
 For a Windows 11 Pro WSL2 deployment that uses VcXsrv/X11, disable the
@@ -63,6 +61,8 @@ The `check-x-server.service` probe should then select the local VcXsrv display
 herbstluftwm to own the X11 root window. Do not disable
 `check-x-server.service`; it is the display readiness and environment
 propagation step, not the source of the WM conflict.
+
+### The `make on-deploy` rule — the binary refresh
 
 `make on-deploy` is the belt-and-braces step that guarantees the deployer
 servicing the deployment is the freshest build of its own sources. It runs
@@ -171,7 +171,7 @@ closing build+stow of `ff-to-development`.
 ## The per-package depends scheme
 
 `on-deploy depends` drives every stow package that ships
-`dots/<pkg>/.local/state/depends/<pkg>.Makefile`; the package owns ALL of its
+`dots/<pkg>/.local/share/depends/<pkg>/Makefile`; the package owns ALL of its
 build / link / install recipes there, so no package behavior is hardcoded into
 on-deploy (`depends` discovers and delegates only):
 
@@ -202,6 +202,19 @@ on-deploy (`depends` discovers and delegates only):
 | `herbstluftwm` | `~/.config/{herbstluftwm,alacritty,rofi}`, `~/.local/bin` | the WM stack: the autostart, the theme (`reload_theme`, `winbarctl`), the whole `hc_*`/`hlwm_*` float + focus machinery, and its user services |
 | `polybar`      | `~/.config/polybar`, `~/.local/bin`, `~/.local/share/polybar` | the bar (`config.ini`, `polybar.sh`, `polywins.sh`), the control scripts (`polyctl`, `ewmh_labels`) and the bar-control Makefile |
 | `shell`        | `$HOME`                               | `.bashrcx` (sourced by the preserved `~/.bashrc`), `.profile`, `.aliases`, `.exports`, `.zshrc`, `.zprofile`, `.taskrc`, `~/.my-credentials`; the `firefox` wrapper (+ `.desktop` and `mimeapps.list`), `check-wsl`, and the `install/` hook scripts |
+| `clipboard`    | `$HOME`                               | clipboard integration utilities and history management scripts |
+| `blitch`       | `$HOME`                               | blitch: the forked forked forked fork forked forked forked forked fork of herbstluftwm with experimental features |
+| `herbctl`      | `$HOME`                               | the herbctl command-line tool for herbstluftwm operations |
+| `herbstutil`   | `$HOME`                               | herbstutil: a robust command-line tool for reading and setting herbstluftwm attributes |
+| `on-deploy`    | `$HOME`                               | the on-deploy deployment tool, bun runtime, and submodule checkouts; the deploy script that drives per-package manifests |
+| `himalaya`     | `$HOME`                               | himalaya: the CLI email client configuration (mailboxes, addresses, messages) |
+| `oama`         | `$HOME`                               | oama: a command-line tool for the oama config system (configuration management and secrets) |
+| `mutt`         | `$HOME`                               | mutt: the email client configuration, address books, and mail scripts |
+| `polyframes`   | `$HOME`                               | polyframes: a polybar layout module that adds extra frame decorations |
+| `wsl`          | `$HOME`                               | WSL integration scripts for checking and configuring the Windows Subsystem for Linux environment |
+| `polytags`     | `$HOME`                               | polytags: a polybar tag bar module for displaying window tags with customizable styling |
+| `polkit`       | `$HOME`                               | polkit policy configuration for privileged operations |
+| `system-theme` | `$HOME`                               | system-wide theme configuration for applications and the desktop environment |
 | `xrdp`, `xvfb`, `x11vnc`, `novnc` | user units         | individually deployable headless / VNC / RDP stacks (not in `stow.depends`; `systemctl --user` face only)          |
 
 `stow.depends` lists the stow set of bulk targets; `wm.depends` the required
