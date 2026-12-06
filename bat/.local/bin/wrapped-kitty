@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Kitty stderr wrapper - silences OSC 7501 errors
+# Redirects stderr to /dev/null to prevent herbstluftwm parsing errors
+
+/usr/local/bin/kitty "$@" 2>/dev/null

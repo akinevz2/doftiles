@@ -61,3 +61,15 @@ repos_pkg:
 
 repos_pkg_name:
 	@echo bat
+
+# ── extra binary: wrapped-kitty ────────────────────────────────────────────
+wrapped-kitty:
+	@ln -sf $(HOME)/dots/bat/.local/bin/wrapped-kitty $(SYSBIN)/wrapped-kitty
+	@echo "wrapped-kitty → $(SYSBIN)/wrapped-kitty"
+
+uninstall-wrapped-kitty:
+	@rm -f $(SYSBIN)/wrapped-kitty
+	@echo "wrapped-kitty removed"
+
+# ── package metadata (extended) ───────────────────────────────────────────
+metadata: git_repo pkg_name methods_supported repos_pkg repos_pkg_name wrapped-kitty
