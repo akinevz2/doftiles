@@ -68,7 +68,7 @@ tag_exists() {
 
 # every window id the window manager knows right now
 all_wids() {
-    herbstutil attr clients | jq -r '.children[] | rtrimstr(".")'
+    herbstutil attr clients | jq -r '.children[] | select(startswith("0x")) | rtrimstr(".")'
 }
 
 # the window ids on a tag, in the order its layout tree lists them

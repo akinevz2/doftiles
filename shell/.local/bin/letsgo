@@ -20,8 +20,11 @@ fresh_session_class() {
     local wid
     command -v herbstutil >/dev/null 2>&1 || return 1
     [ -n "${DISPLAY:-}" ] || return 1
-    [ "$(timeout 5 herbstutil attr clients 2>/dev/null | jq -r '.children | length')" = 1 ] || return 1
-    wid=$(timeout 5 herbstutil attr clients 2>/dev/null | jq -r '.children[0] | rtrimstr(".")')
+    # only real windows count: the list also carries an entry named "focus"
+    local count
+    count=$(timeout 5 herbstutil attr clients 2>/dev/null | jq '[.children[] | select(startswith("0x"))] | length')
+    [ "$count" = 1 ] || return 1
+    wid=$(timeout 5 herbstutil attr clients 2>/dev/null | jq -r '[.children[] | select(startswith("0x"))][0] | rtrimstr(".")')
     [ -n "$wid" ] || return 1
     timeout 5 herbstutil attr "clients.$wid" 2>/dev/null | jq -r '.attributes.class // empty'
 }
@@ -37,7 +40,14 @@ fi
 if [ -n "$is_terminal" ] && [ -r "$SNAP_FILE" ] && command -v hc_context-recall >/dev/null 2>&1; then
     printf 'letsgo: fresh session, recalling the saved workspace\n'
     hc_context-recall
-    exit $?
+    rc=$?
+    # the recall never changes the viewed tag; show the one that was in
+    # use when the snapshot was taken, or the restored work stays out of sight
+    tag=$(jq -r '.focused_tag // empty' "$SNAP_FILE" 2>/dev/null)
+    if [ -n "$tag" ] && command -v herbstclient >/dev/null 2>&1; then
+        herbstclient use "$tag" 2>/dev/null || true
+    fi
+    exit $rc
 fi
 
 exec opencode --continue "$@"

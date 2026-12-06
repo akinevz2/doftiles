@@ -154,7 +154,7 @@ wid_attr() {
     herbstclient attr "clients.$1.$2" 2>/dev/null || printf ''
 }
 
-for wid in $(herbstutil attr clients | jq -r '.children[]' | tr -d '.'); do
+for wid in $(herbstutil attr clients | jq -r '.children[] | select(startswith("0x"))' | tr -d '.'); do
     tag=$(wid_attr "$wid" tag)
     [ -n "$tag" ] || continue
     cls=$(wid_attr "$wid" class)
@@ -221,7 +221,7 @@ tags_json="[$(for t in $(herbstutil attr tags | jq -r '.children[] | rtrimstr(".
     printf '%s' "$(herbstclient attr "tags.$t.name" 2>/dev/null)" | jq -Rs .
 done | paste -sd, -)]"
 
-for mon in $(herbstutil attr monitors | jq -r '.children[]' | tr -d '.'); do
+for mon in $(herbstutil attr monitors | jq -r '.children[] | select(startswith("0x"))' | tr -d '.'); do
     jq -cn --arg index "$mon" \
         --arg geometry "$(herbstclient attr "monitors.$mon.geometry" 2>/dev/null)" \
         --arg content_geometry "$(herbstclient attr "monitors.$mon.content_geometry" 2>/dev/null)" \

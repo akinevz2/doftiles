@@ -129,7 +129,7 @@ if command -v opencode >/dev/null 2>&1 || [ -x "$HOME/.bun/bin/opencode" ]; then
     shown_ids=" "
     shown_titles="
 "
-    for wid in $(herbstutil attr clients 2>/dev/null | jq -r '.children[] | rtrimstr(".")'); do
+    for wid in $(herbstutil attr clients 2>/dev/null | jq -r '.children[] | select(startswith("0x")) | rtrimstr(".")'); do
         attrs=$(herbstutil attr "clients.$wid" 2>/dev/null) || continue
         pid=$(printf '%s' "$attrs" | jq -r '.attributes.pid // empty')
         [ -n "$pid" ] || continue
@@ -197,7 +197,7 @@ fi
 printf '\n== Terminals ==\n'
 terminal_count=0
 stray_count=0
-for wid in $(herbstutil attr clients 2>/dev/null | jq -r '.children[] | rtrimstr(".")'); do
+for wid in $(herbstutil attr clients 2>/dev/null | jq -r '.children[] | select(startswith("0x")) | rtrimstr(".")'); do
     attrs=$(herbstutil attr "clients.$wid" 2>/dev/null) || continue
     cls=$(printf '%s' "$attrs" | jq -r '.attributes.class // ""')
     is_terminal=""
@@ -257,7 +257,7 @@ printf '  %d terminal(s), %d process(es) running inside them\n' "$terminal_count
 # ---- 4. other windows ---------------------------------------------------------
 printf '\n== Other windows (work here is not saved or restored) ==\n'
 other=0
-for wid in $(herbstutil attr clients 2>/dev/null | jq -r '.children[] | rtrimstr(".")'); do
+for wid in $(herbstutil attr clients 2>/dev/null | jq -r '.children[] | select(startswith("0x")) | rtrimstr(".")'); do
     attrs=$(herbstutil attr "clients.$wid" 2>/dev/null) || continue
     cls=$(printf '%s' "$attrs" | jq -r '.attributes.class // ""')
     is_terminal=""
