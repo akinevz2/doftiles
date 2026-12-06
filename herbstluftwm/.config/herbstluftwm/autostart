@@ -1,15 +1,9 @@
 #!/usr/bin/env bash
 
 unset WAYLAND_DISPLAY
-# DISPLAY is owned by the unit env (check-x-server persisted it, e.g.
-# localhost:1.0 on this machine); ~/.exports may only FALL BACK — the
-# exports.d fragments default it to localhost:0.0, which on a machine
-# whose X server lives elsewhere would hang every herbstclient below
-# in SYN-SENT (bind-ghosted port 6000). Capture before, restore after.
-_unit_display=${DISPLAY:-}
 source ${HOME}/.exports
-DISPLAY=${DISPLAY:-${_unit_display:-}}
-unset _unit_display
+DISPLAY=$(on-deploy detect-server)
+export DISPLAY
 
 export local=${HOME}/.local/bin
 
