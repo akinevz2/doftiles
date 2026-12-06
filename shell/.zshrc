@@ -112,7 +112,8 @@ export PATH="$HOME/.local/bin:$PATH"
 # Keep the terminal (WM) title in sync with the running program, so
 # window lists show 'nvim' / 'vi' instead of the terminal class.
 # preexec fires when a command starts; precmd when the prompt returns.
+# The idle title is the working directory alone ('~' at home), as in bash.
 __title_set() { printf '\033]0;%s\007' "$1" }
 __title_running() { __title_set "${1%% *}"; }
-precmd() { __title_set "zsh ${(D):-%~}"; }
+precmd() { __title_set "${(D):-%~}"; }
 preexec() { __title_running "$1"; }

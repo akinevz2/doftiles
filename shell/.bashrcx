@@ -47,7 +47,9 @@ case $- in
         # interpolate dynamic values as plain text instead.
         __ps1_build() {
             local rc=$? pwd_display b colour git_info exit_info
-            pwd_display="${PWD/#$HOME/~}"
+            # The replacement tilde MUST be quoted: unquoted, bash 5.2
+            # expands it back to $HOME and nothing is abbreviated.
+            pwd_display="${PWD/#$HOME/"~"}"
 
             git_info=""
             b="$(__git_ps1 '%s')"
@@ -70,8 +72,9 @@ case $- in
         # Keep the terminal (WM) title in sync with the running program,
         # so window lists show 'nvim' / 'vi' instead of the terminal class.
         # The DEBUG trap fires for shell-internal work too (the
-        # PROMPT_COMMAND function itself), so skip __-prefixed helpers and
-        # restore the idle title when the prompt returns.
+        # PROMPT_COMMAND function itself), so skip __-prefixed helpers.
+        # The idle title is the working directory alone ('~' at home, the
+        # same as kitty's default); the running title is the program name.
         __title_set() {
             printf '\033]0;%s\007' "$1"
         }
@@ -80,12 +83,16 @@ case $- in
                 __*) return ;;
                 *=*) return ;;   # assignments, incl. PROMPT_COMMAND itself
             esac
-            __title_set "${BASH_COMMAND}"
+            __title_set "${BASH_COMMAND%% *}"
         }
         __title_idle() {
-            __title_set "bash ${PWD/#$HOME/~}"
+            __title_set "${PWD/#$HOME/"~"}"   # quoted tilde: see __ps1_build
+            # The running-command trap is armed HERE, at the first prompt —
+            # not while the startup files are still being read: armed
+            # earlier it titles the window with every startup line that
+            # follows (the nvm setup, 'export NVM_DIR=...').
+            trap __title_running DEBUG
         }
-        trap __title_running DEBUG
         PROMPT_COMMAND="__ps1_build; __title_idle"
         fi
 
