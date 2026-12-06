@@ -1,25 +1,26 @@
 #!/usr/bin/env bash
-# hc_filemanager — launch the Thunar file manager, detached via
-# `herbstclient spawn`. Thunar is single-instance per daemon: repeated
-# calls open a new window in the existing process rather than a second
-# copy.
+# hc_filemanager — launch the PCManFM file manager, detached via
+# `herbstclient spawn`. PCManFM reuses its daemon process when one is
+# running, so repeated calls open windows without stacking copies.
 
 set -euo pipefail
 
 case "${1:-}" in
 	-h|--help)
-		echo "usage: hc_filemanager [-h|--help]   — launch Thunar (file manager)"
+		echo "usage: hc_filemanager [-h|--help] [dir]   — launch PCManFM (file manager)"
 		exit 0
 		;;
 esac
 
-if ! command -v thunar >/dev/null 2>&1; then
-	echo "hc_filemanager: thunar not found in PATH" >&2
+if ! command -v pcmanfm >/dev/null 2>&1; then
+	echo "hc_filemanager: pcmanfm not found in PATH (wm.depends: make add-packages)" >&2
 	exit 1
 fi
 
 # Detach via the WM: herbstclient spawn forks the child into its own
-# process group, owned by herbstluftwm — no shell to reap it.
+# process group, owned by herbstluftwm — no shell to reap it. X11 only:
+# a caller that carries WAYLAND_DISPLAY (a snap browser's xdg-open)
+# would otherwise make GTK render on WSLg's Weston, off the session.
 hc() { herbstclient "$@"; }
-hc spawn thunar "$@"
+hc spawn env -u WAYLAND_DISPLAY GDK_BACKEND=x11 pcmanfm "$@"
 disown

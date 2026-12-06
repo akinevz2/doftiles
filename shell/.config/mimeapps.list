@@ -1,10 +1,40 @@
 [Default Applications]
+# The browser: Firefox on the Windows side through the WSL wrapper
+# (dots/wsl/.local/bin/firefox — the Store alias or the Program Files
+# install; the desktop entry is dots-owned: shell/.local/share/applications)
 x-scheme-handler/http=firefox.desktop
 x-scheme-handler/https=firefox.desktop
 text/html=firefox.desktop
 x-scheme-handler/about=firefox.desktop
 x-scheme-handler/unknown=firefox.desktop
 x-scheme-handler/vscode=code_code-url-handler.desktop
+application/pdf=firefox.desktop
+# Folders open in PCManFM (GTK 3, wm.depends)
+inode/directory=pcmanfm.desktop
+# Audio and video open in Celluloid (GTK 4 front end for mpv; wm.depends)
+video/mp4=celluloid.desktop
+video/x-matroska=celluloid.desktop
+video/webm=celluloid.desktop
+video/x-msvideo=celluloid.desktop
+video/quicktime=celluloid.desktop
+video/mpeg=celluloid.desktop
+audio/mpeg=celluloid.desktop
+audio/mp4=celluloid.desktop
+audio/x-flac=celluloid.desktop
+audio/ogg=celluloid.desktop
+audio/x-wav=celluloid.desktop
+audio/x-vorbis+ogg=celluloid.desktop
+# Archives open in XArchiver (GTK 3, wm.depends)
+application/zip=xarchiver.desktop
+application/x-zip-compressed=xarchiver.desktop
+application/x-7z-compressed=xarchiver.desktop
+application/x-rar=xarchiver.desktop
+application/vnd.rar=xarchiver.desktop
+application/x-tar=xarchiver.desktop
+application/x-compressed-tar=xarchiver.desktop
+application/x-bzip-compressed-tar=xarchiver.desktop
+application/x-xz-compressed-tar=xarchiver.desktop
 # .deb packages open in gdebi (its desktop entry declares the MIME type;
 # gdebi resolves dependencies through apt, elevating via pkexec)
 application/vnd.debian.binary-package=gdebi.desktop
+application/x-debian-package=gdebi.desktop

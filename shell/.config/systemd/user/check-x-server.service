@@ -46,7 +46,28 @@ ExecStart=/bin/sh -c 'exec %h/.local/bin/on-deploy detect-server --persist-to-sy
 # "Connection refused" and the session has NO sound. Point the whole
 # user session at the socket; on a machine without WSLg (the socket
 # absent) nothing is set and the local sound server applies.
-ExecStartPost=/bin/sh -c '[ -S /mnt/wslg/PulseServer ] && systemctl --user set-environment PULSE_SERVER=unix:/mnt/wslg/PulseServer || true'
+ExecStartPost=/bin/sh -c '[ -S /mnt/wslg/PulseServer ] && ! systemctl --user is-active --quiet pipewire-pulse.service && systemctl --user set-environment PULSE_SERVER=unix:/mnt/wslg/PulseServer || true'
+# With pipewire-pulse running the variable is NOT set: clients then use
+# the default socket, which pipewire-pulse owns and tunnels to WSLg.
+# WSLg seeds that socket path AFTER boot with symlinks into its own,
+# user-id-locked runtime dir — unreachable for this user, and they
+# shadow the socket pipewire-pulse bound. When pipewire-pulse is
+# wanted, drop the links and re-bind its socket on the free path.
+ExecStartPost=/bin/sh -c '! systemctl --user list-unit-files pipewire-pulse.socket 2>/dev/null | grep -q pipewire-pulse || { for f in "$XDG_RUNTIME_DIR"/pulse/native "$XDG_RUNTIME_DIR"/pulse/pid; do case "$$(readlink "$$f" 2>/dev/null)" in /mnt/wslg/*) rm -f "$$f";; esac; done; systemctl --user restart pipewire-pulse.socket pipewire-pulse.service; }'
+# The tunnel from pipewire-pulse to the WSLg server: one sink named
+# "wslg", made the default output. (A unit drop-in would be the natural
+# place, but stow links a .d directory as a symlink and systemd ignores
+# symlinked drop-in directories — so the load lives here.) The connect
+# starts pipewire-pulse on demand (socket activation) and is retried
+# until the server answers.
+ExecStartPost=/bin/sh -c '[ -S /mnt/wslg/PulseServer ] && systemctl --user list-unit-files pipewire-pulse.socket 2>/dev/null | grep -q pipewire-pulse || exit 0; i=0; while [ $$i -lt 20 ]; do pactl load-module module-tunnel-sink server=unix:/mnt/wslg/PulseServer sink_name=wslg >/dev/null 2>&1 && break; i=$$((i+1)); sleep 0.5; done; pactl set-default-sink wslg >/dev/null 2>&1 || true'
+# ONE DISPLAY SERVER for the whole session: WSLg also offers a Wayland
+# socket (its own Weston), and anything that inherits WAYLAND_DISPLAY —
+# GTK apps (pcmanfm), portals, snap-launched browsers — renders THERE,
+# invisible to herbstluftwm. Drop the Wayland variable from the manager
+# environment and pin GTK to X11; the session units and the D-Bus
+# activated portal (xdg-desktop-portal-gtk) inherit both.
+ExecStartPost=/bin/sh -c 'systemctl --user unset-environment WAYLAND_DISPLAY; systemctl --user set-environment GDK_BACKEND=x11'
 RemainAfterExit=yes
 Restart=on-failure
 RestartSec=1

@@ -237,7 +237,7 @@ keyreg $Mod-s spawn ~/.local/bin/herbctl jump south
 keyreg $Mod-q spawn ~/.local/bin/herbctl remove --frame
 
 # Mod-z: the glance-clock toggle (dclock, floating layer, bottom-right)
-keyreg $Mod-z spawn ~/.local/bin/hc_time_toggle
+keyreg $Mod-z spawn ~/.local/bin/hc_time-toggle
 
 # peek floats; when the floating layer is empty (or every float is
 # hidden), offer the hidden windows via rofi. The picker (migrated from

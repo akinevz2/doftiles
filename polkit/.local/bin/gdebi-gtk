@@ -10,7 +10,7 @@
 # "Can't create a GtkStyleContext without a display connection"
 # (SIGABRT — the dead click on Install).
 #
-# Non-root (the user instance sff/xdg-open launches): pass straight
+# Non-root (the user instance pcmanfm/xdg-open launches): pass straight
 # through — nothing to recover.
 #
 # Root side: DISPLAY is scrubbed by pkexec; recover it from the WM's

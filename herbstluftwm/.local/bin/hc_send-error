@@ -21,7 +21,9 @@ Usage: hc_send-error <summary> [body]
 Options:
   -h, --help  show this help and exit
 
-Sends a critical-severity notification attributed to "herbstluftwm".
+Sends a critical-severity notification attributed to "herbstluftwm",
+with two dunst actions: Copy (the message to the session's X11 clipboard) and Edit (the message opened in $VISUAL, or $EDITOR in a
+terminal window when VISUAL is unset).
 EOF
         exit 0
         ;;
@@ -32,4 +34,48 @@ if [ -z "${1:-}" ]; then
     exit 1
 fi
 
-exec notify-send -a "herbstluftwm" -u critical -i dialog-error "$1" "${2:-}"
+summary="$1"
+body="${2:-}"
+
+# The message as a file: the Copy action puts it on the clipboard, the
+# Edit action opens it in the editor.
+msg_file=$(mktemp "${TMPDIR:-/tmp}/hlwm-error.XXXXXX.txt") || msg_file=""
+[ -n "$msg_file" ] && printf '%s\n%s\n' "$summary" "$body" >"$msg_file"
+
+if ! command -v dunstify >/dev/null 2>&1; then
+    # no dunstify (no actions possible): the plain notification
+    exec notify-send -a "herbstluftwm" -u critical -i dialog-error "$summary" "$body"
+fi
+
+# The action handler runs DETACHED: this script is called once per error
+# line by the journal-following daemon, which must never wait on a
+# notification. dunstify blocks until an action is chosen or the
+# notification closes, then prints the chosen action's key.
+(
+    action=$(dunstify -a "herbstluftwm" -u critical -i dialog-error \
+        -A "copy,Copy" -A "edit,Edit" "$summary" "$body" </dev/null)
+    case "$action" in
+        copy)
+            # The X11 CLIPBOARD selection of the session (xclip, which
+            # stays in the background serving the selection). Instant.
+            # The Windows clipboard is NOT written: that call hung for
+            # minutes here (2026-12-06) and belongs to the VcXsrv era.
+            if [ -n "$msg_file" ] && command -v xclip >/dev/null 2>&1; then
+                DISPLAY="${DISPLAY:-localhost:0.0}" xclip -selection clipboard -i <"$msg_file"
+            fi
+            ;;
+        edit)
+            if [ -n "$msg_file" ]; then
+                if [ -n "${VISUAL:-}" ]; then
+                    "${VISUAL}" "$msg_file" &
+                else
+                    # a terminal editor: a window of its own, kept open
+                    # by launch_alacritty's park phase after the edit
+                    launch_alacritty "${EDITOR:-vi}" "$msg_file"
+                fi
+            fi
+            ;;
+        *) [ -n "$msg_file" ] && rm -f "$msg_file" ;;
+    esac
+) >/dev/null 2>&1 &
+disown

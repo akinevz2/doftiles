@@ -3,8 +3,12 @@ Type=Application
 Name=Firefox (Windows)
 GenericName=Web Browser
 Comment=Launch Windows Firefox via WSL wrapper
+# `firefox` resolves through PATH to dots/wsl/.local/bin/firefox, the
+# runtime-conditional launcher (the Windows Store alias or the Program
+# Files install, else the native firefox). The session units carry
+# ~/.local/bin on PATH; desktop launchers inherit it from the session.
 Exec=firefox %u
 Terminal=false
 Icon=web-browser-symbolic
 Categories=Network;WebBrowser;
-MimeType=x-scheme-handler/unknown;x-scheme-handler/about;x-scheme-handler/http;x-scheme-handler/https;text/html;
+MimeType=x-scheme-handler/unknown;x-scheme-handler/about;x-scheme-handler/http;x-scheme-handler/https;text/html;application/pdf;

@@ -21,8 +21,12 @@ FORCE ?=
 DRY   ?=
 export FORCE DRY
 
-# the apt package this metapackage covers
-PKG := policykit-1-gnome
+# the apt packages this metapackage covers: the polkit agent, and the
+# GTK desktop portal — the dialog service snap apps (chromium's open/
+# save dialogs) use. BOTH ship nothing on PATH (the agent lives in
+# /usr/lib, the portal in /usr/libexec), so the wm.depends binary walk
+# can never carry either: the adapter owns both installs.
+PKGS := policykit-1-gnome xdg-desktop-portal-gtk
 # the agent binary the package installs (NOT on PATH — /usr/lib)
 AGENT := /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1
 
@@ -35,25 +39,29 @@ build:
 # ── install: the exact package name through the <target>.deploy ──────
 # ── protocol (ubuntu.deploy exact-match fast path; sudo may ask)   ──
 install:
-	@if dpkg -s $(PKG) >/dev/null 2>&1; then \
-		echo "polkit: $(PKG) installed"; \
-	else \
-		cmd=$$($(DEPLOY) install $(PKG)) || exit 1; \
-		echo "         running: $$cmd"; \
-		[ "$(DRY)" = 1 ] && exit 0; \
-		sh -c "$$cmd" || exit 1; \
-		echo "polkit: enable the session unit with 'make services-check'"; \
-	fi
+	@for pkg in $(PKGS); do \
+		if dpkg -s $$pkg >/dev/null 2>&1; then \
+			echo "polkit: $$pkg installed"; \
+		else \
+			cmd=$$($(DEPLOY) install $$pkg) || exit 1; \
+			echo "         running: $$cmd"; \
+			[ "$(DRY)" = 1 ] && continue; \
+			sh -c "$$cmd" || exit 1; \
+		fi; \
+	done
+	@echo "polkit: enable the session unit with 'make services-check'"
 
 uninstall:
 	@echo "polkit: no uninstall (system packages stay; remove by hand if ever needed)"
 
 status:
-	@if dpkg -s $(PKG) >/dev/null 2>&1; then \
-		echo "  $(PKG)  installed"; \
-	else \
-		echo "  $(PKG)  MISSING"; \
-	fi
+	@for pkg in $(PKGS); do \
+		if dpkg -s $$pkg >/dev/null 2>&1; then \
+			echo "  $$pkg  installed"; \
+		else \
+			echo "  $$pkg  MISSING"; \
+		fi; \
+	done
 	@if [ -x $(AGENT) ]; then \
 		printf "  agent unit  "; systemctl --user is-active polkit-agent.service 2>/dev/null || true; \
 	else \

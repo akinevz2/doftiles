@@ -13,12 +13,21 @@ if [ -x "$HOME/.local/bin/check-wsl" ] && "$HOME/.local/bin/check-wsl"; then
     # herbstclient hung in SYN-SENT on a dead :0 (2026-12-01 outage).
     : "${DISPLAY:=localhost:0.0}"
     export DISPLAY
-    # VcXsrv/X11 through WSL: force software GL rendering.
+    # GL rendering: HARDWARE by default (DOTS_GL=hardware). WSLg exposes
+    # the host GPU through /dev/dxg and mesa's d3d12 driver, so GL apps
+    # (alacritty, chromium, gtk4) use the real GPU. `DOTS_GL=software`
+    # in the environment restores the llvmpipe software path — the
+    # setting that was unconditional in the VcXsrv era (no /dev/dri
+    # there; hardware GL attempts crashed luakit and Firefox).
     # LIBGL_ALWAYS_INDIRECT deliberately NOT set: indirect GLX through
     # VcXsrv segfaults wgpu/glutin and WebKit GL paths (alacritty and
     # luakit die with SIGSEGV at startup). LIBGL_ALWAYS_SOFTWARE alone
     # routes through llvmpipe and works.
-    export LIBGL_ALWAYS_SOFTWARE=true
+    if [ "${DOTS_GL:-hardware}" = "software" ]; then
+        export LIBGL_ALWAYS_SOFTWARE=true
+    else
+        unset LIBGL_ALWAYS_SOFTWARE
+    fi
     # Firefox GPU path: WebRender over X11 EGL — verified alive with
     # software GL (WebRender falls back to SWGL when EGL has no GPU).
     export MOZ_WEBRENDER=1
@@ -27,6 +36,10 @@ if [ -x "$HOME/.local/bin/check-wsl" ] && "$HOME/.local/bin/check-wsl"; then
     # scrolling / touch events). Standard dotfiles convention; pairs
     # with dom.w3c_touch.events.enabled in the profile prefs.js.
     export MOZ_USE_XINPUT2=1
+    # X11 ONLY: WSLg's Wayland socket belongs to its own Weston — a GTK
+    # app that sees WAYLAND_DISPLAY renders there, outside herbstluftwm.
+    export GDK_BACKEND=x11
+    unset WAYLAND_DISPLAY
     # BROWSER -> the runtime-conditional wrapper (dots/wsl)
     export BROWSER="firefox"
     # Allows VS Code usage within the X11
@@ -36,10 +49,10 @@ if [ -x "$HOME/.local/bin/check-wsl" ] && "$HOME/.local/bin/check-wsl"; then
     # the WSL kernel (/proc/version microsoft) + explorer.exe on PATH
     # and routes EVERY open through `explorer.exe <wslpath>` — the
     # Windows side, which knows nothing of the FreeDesktop mime
-    # associations (a .deb opened by sff/xdg-open never reached
-    # gdebi). X-Generic is the menu-spec-recognized value that maps
-    # to xdg-open's `generic` DE — the mimeapps.list-correct path
-    # (verified live: sff -> xdg-open -> gdebi.desktop -> gdebi-gtk).
+    # associations (a .deb opened by the file manager/xdg-open never
+    # reached gdebi). X-Generic is the menu-spec-recognized value that
+    # maps to xdg-open's `generic` DE — the mimeapps.list-correct path
+    # (file manager -> xdg-open -> gdebi.desktop -> gdebi-gtk).
     # This is a REAL Linux GUI session (herbstluftwm on VcXsrv); the
     # Windows interop stays available through BROWSER's wrapper.
     export XDG_CURRENT_DESKTOP=X-Generic
