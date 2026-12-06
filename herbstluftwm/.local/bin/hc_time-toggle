@@ -82,11 +82,16 @@ hc spawn dclock \
 	-bg "$CLOCK_BG" \
 	-seconds -miltime -blink
 # ---- spawn: record the pid for the next toggle ----
+# alarm clocks (hc_set-timer) are dclocks too — skip the ones carrying the
+# timer instance name, so the toggle never records (and kills) a timer
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-	if pgrep -x dclock >/dev/null 2>&1; then
-		pgrep -x dclock | head -1 > "$PID_FILE"
-		break
-	fi
+	for pid in $(pgrep -x dclock); do
+		if tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -q -F -- "-name hc-timer"; then
+			continue
+		fi
+		echo "$pid" >"$PID_FILE"
+		break 2
+	done
 	sleep 0.2
 done
 herbstclient unlock

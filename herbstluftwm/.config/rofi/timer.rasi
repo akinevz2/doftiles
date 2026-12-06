@@ -1,0 +1,19 @@
+/*
+ * timer.rasi
+ *
+ * The timer prompt theme (hc_set-timer), specialized from hlwm.rasi:
+ * the hlwm look in a narrow bar instead of a menu spanning the screen
+ * width. Only the width differs from the base — the listview stays
+ * enabled (two entries: the cancel entry and free typing), which the
+ * input.rasi specialization drops and which crashes rofi's dmenu mode.
+ */
+
+@import "hlwm.rasi"
+
+configuration {
+	fixed-num-lines: false;
+}
+
+window {
+	width: 480px;
+}

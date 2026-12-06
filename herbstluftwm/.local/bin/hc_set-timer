@@ -1,0 +1,237 @@
+#!/usr/bin/env bash
+# hc_set-timer — turn the clock on screen into an alarm clock (dclock) that
+# rings at a time given as a date expression ("+15 min", "10:30", "tomorrow
+# 9am"). The expression is asked for through a rofi input window unless it
+# is passed as an argument.
+#
+# Usage:
+#   hc_set-timer                  prompt for the date expression
+#   hc_set-timer "+15 min"        skip the prompt
+#   hc_set-timer reset            cancel the current timer
+#   hc_set-timer -h/--help        show this help
+#
+# There is only ever ONE clock: every dclock shows the current time, so the
+# alarm clock REPLACES the clock on the viewed tag (the glance clock from
+# hc_time-toggle, or the alarm clock of an earlier timer) and takes its
+# position. With no clock on the viewed tag the glance clock is spawned
+# first, through hc_time-toggle, only to supply the position.
+#
+# Invalid or past expressions are reported through dunstify and the clock on
+# screen is left alone. The alarm rings on the minute (dclock has no second
+# precision): it plays ALARM_SOUND and, ALARM_RING seconds later, a watcher
+# started with the timer ends the alarm and brings the glance clock back.
+
+set -euo pipefail
+
+# ==== clock appearance (same as hc_time-toggle) ====
+CLOCK_SIZE=320x160
+CLOCK_FG='#FEEF69'
+CLOCK_LED_OFF='#333333'
+CLOCK_BG='#2C001E'
+
+CLASS="Dclock"
+# the alarm clock carries its own X instance name, so it can be told apart
+# from the glance clock (which keeps the default instance)
+TIMER_INSTANCE="hc-timer"
+# the prompt's cancel entry: chosen by selecting it instead of typing
+RESET_ENTRY="reset"
+
+hc() { herbstclient "$@"; }
+
+notify() { # urgency summary body
+	dunstify -a hc_set-timer -u "$1" "$2" "$3" 2>/dev/null || true
+}
+
+# ==== the alarm sound ====
+# without an alarm file dclock falls back to the system beep, which is
+# silent here; paplay (the dunst-sound player) plays the alarm file. The
+# file lives in the herbstluftwm package and is stowed into the sounds dir
+ALARM_SOUND="$HOME/.local/share/sounds/Cooldown.ogg"
+AUDIO_PLAY=/usr/bin/paplay
+ALARM_RING=3             # seconds the alarm clock stays after it starts ringing
+
+# ---- the clock on the viewed tag ----
+# single-value reads go through herbstclient directly
+visible_clock() { # prints the winid of the clock on the viewed tag, if any
+	local viewed wid
+	viewed=$(hc attr tags.focus.name)
+	for wid in $(hc list_clients); do
+		[ "$(hc get_attr "clients.$wid.class")" = "$CLASS" ] || continue
+		[ "$(hc get_attr "clients.$wid.tag")" = "$viewed" ] || continue
+		printf '%s\n' "$wid"
+		return 0
+	done
+	return 1
+}
+
+# ---- internal: the alarm clock's watcher ----
+# hc_set-timer --expire <alarm clock pid> <ring time, epoch seconds>
+# Detached by the timer set. Waits for the ring, lets the alarm sound play,
+# then ends the alarm (dclock would otherwise stay in its flashing alarm
+# state until closed) and brings the glance clock back in its place. It
+# only ever acts on the alarm clock it was started for: one replaced by a
+# later timer has a different pid and is left to that timer's watcher.
+if [ "${1:-}" = "--expire" ]; then
+	watched=$2
+	ring_at=$3
+	now=$(date +%s)
+	[ "$ring_at" -le "$now" ] || sleep $(( ring_at - now ))
+	sleep "$ALARM_RING"
+	tr '\0' ' ' <"/proc/$watched/cmdline" 2>/dev/null \
+		| grep -q -F -- "-name $TIMER_INSTANCE" || exit 0
+	kill "$watched" 2>/dev/null || true
+	# wait for the alarm clock's window to go (another clock may remain)
+	for _ in 1 2 3 4 5 6 7 8 9 10; do
+		left=$(visible_clock || true)
+		[ "$(hc get_attr "clients.$left.instance" 2>/dev/null)" != "$TIMER_INSTANCE" ] && break
+		sleep 0.2
+	done
+	[ -n "$left" ] || hc_time-toggle
+	exit 0
+fi
+
+usage() {
+	cat <<EOF
+hc_set-timer — set an alarm clock for a date expression.
+
+Usage: hc_set-timer ["<date expression>" | reset]
+
+Prompts for a date expression ("+15 min"), validates it and replaces the
+clock on the viewed tag with an alarm clock (dclock) at the same position,
+spawning the glance clock first when none is there. The prompt's "reset"
+entry cancels the current timer and brings the glance clock back.
+EOF
+}
+
+case "${1:-}" in
+	-h|--help)
+		usage
+		exit 0
+		;;
+esac
+
+# ---- 1. the date expression ----
+expression="${1:-}"
+if [ -z "$expression" ]; then
+	# the hlwm look in a narrow bar (timer.rasi), and entries on stdin:
+	# rofi's dmenu mode quits (or crashes) when it is handed no input at
+	# all — which is what a polybar click gives it (stdin /dev/null).
+	# "reset" is the cancel entry; the blank entry keeps free typing open
+	expression="$(printf '%s\n\n' "$RESET_ENTRY" | rofi -dmenu -theme "$HOME/.config/rofi/timer.rasi" \
+		-p 'timer:' -mesg 'a date expression, e.g. +15 min')" || expression=""
+fi
+[ -n "$expression" ] || exit 0        # cancelled, or the blank entry kept: nothing to do
+
+# ---- reset: cancel the current timer ----
+# the alarm clock goes away; the glance clock comes back in its place only
+# when a timer WAS running and no clock is left on the viewed tag. With no
+# alarm clock to cancel nothing is touched — no clock is brought up (the
+# toggle would also CLOSE a visible one)
+if [ "$expression" = "$RESET_ENTRY" ]; then
+	pids=$(pgrep -f -x "dclock -name $TIMER_INSTANCE .*" || true)
+	[ -n "$pids" ] || exit 0
+	for pid in $pids; do
+		kill "$pid" 2>/dev/null || true
+	done
+	# wait for the alarm clock's window to go (another clock may remain)
+	for _ in 1 2 3 4 5 6 7 8 9 10; do
+		left=$(visible_clock || true)
+		[ "$(hc get_attr "clients.$left.instance" 2>/dev/null)" != "$TIMER_INSTANCE" ] && break
+		sleep 0.2
+	done
+	[ -n "$left" ] || hc_time-toggle
+	exit 0
+fi
+
+# ---- 2. validate ----
+# --date= (never -d "…") so an expression cannot pass as an option
+if ! target=$(date --date="$expression" +%s 2>/dev/null); then
+	notify critical 'Timer not set' "Not a date expression: “${expression}”"
+	exit 1
+fi
+if [ "$target" -le "$(date +%s)" ]; then
+	notify critical 'Timer not set' "“${expression}” is not in the future"
+	exit 1
+fi
+
+# the alarm rings on a minute: pick the nearest one to the target. The
+# clock shows that minute and the watcher ends the alarm at the same time
+alarm_time=$(date -d "@$(( target + 30 ))" +%H:%M)
+ring_at=$(( (target + 30) / 60 * 60 ))
+
+# ---- 3. find the clock on the viewed tag ----
+# no clock at all: bring in the glance clock through the toggle. The toggle
+# TERMINATES a glance clock that lives on another tag, so it is called again
+# when no clock has appeared — the second call spawns it.
+if ! reference=$(visible_clock); then
+	for _ in 1 2; do
+		hc_time-toggle
+		for _ in 1 2 3 4 5 6 7 8 9 10; do
+			reference=$(visible_clock) && break
+			sleep 0.2
+		done
+		[ -n "$reference" ] && break
+	done
+fi
+if [ -z "$reference" ]; then
+	notify critical 'Timer not set' 'No clock to place the alarm clock at'
+	exit 1
+fi
+
+# the alarm clock takes the clock's place, exactly
+geometry=$(hc get_attr "clients.$reference.floating_geometry")
+
+# ---- 4. replace the clock with the alarm clock ----
+# the glance clock goes through its own toggle (it owns the pid file); an
+# earlier alarm clock is terminated by its instance name
+if [ "$(hc get_attr "clients.$reference.instance")" = "$TIMER_INSTANCE" ]; then
+	for pid in $(pgrep -f -x "dclock -name $TIMER_INSTANCE .*"); do
+		kill "$pid" 2>/dev/null || true
+	done
+else
+	hc_time-toggle
+fi
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+	[ -z "$(visible_clock)" ] && break
+	sleep 0.2
+done
+
+# rule once (under lock) so the client can't steal focus; floating_geometry
+# is then written on the attached window — the placement is measured, not
+# assumed
+before=$(hc list_clients | tr '\n' ' ')
+hc lock
+trap 'herbstclient unlock' EXIT INT TERM
+hc rule once class="$CLASS" floating=on focus=off
+hc spawn dclock \
+	-name "$TIMER_INSTANCE" \
+	-fn '-adobe-helvetica-medium-r-normal--0-0-0-0-p-0-iso8859-1' \
+	-geometry "$geometry" \
+	-fg "$CLOCK_FG" \
+	-led_off "$CLOCK_LED_OFF" \
+	-bg "$CLOCK_BG" \
+	-alarm -alarmTime "$alarm_time" \
+	-alarmFile "$ALARM_SOUND" -audioPlay "$AUDIO_PLAY" \
+	-seconds -miltime -blink
+herbstclient unlock
+trap - EXIT INT TERM
+
+# ---- 5. place it on the attached window, and start its watcher ----
+placed=""
+timer_pid=""
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+	for wid in $(hc list_clients); do
+		case " $before " in *" $wid "*) continue ;; esac
+		[ "$(hc get_attr "clients.$wid.instance" 2>/dev/null)" = "$TIMER_INSTANCE" ] || continue
+		hc attr "clients.$wid.floating_geometry" "$geometry" && placed=$wid
+	done
+	[ -n "$placed" ] && break
+	sleep 0.2
+done
+# the watcher is detached from this invocation (polybar's click handler)
+if timer_pid=$(pgrep -f -x "dclock -name $TIMER_INSTANCE .*" | head -1) && [ -n "$timer_pid" ]; then
+	(setsid "$0" --expire "$timer_pid" "$ring_at" >/dev/null 2>&1 &)
+fi
+
+# a set alarm is its own confirmation — the alarm clock on screen — so no
+# notification is raised here; dunstify is for problems only
