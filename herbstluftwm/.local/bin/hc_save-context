@@ -9,6 +9,14 @@
 #   tag <TAB> class <TAB> title
 # Tabs/newlines in titles are flattened so the rows stay parseable.
 #
+# The save also writes context.json beside it: the full snapshot a recall
+# needs. Per tag, the layout tree as herbstluftwm prints it (splits as
+# proportions, frame layouts, window order). Per window: tag, class,
+# title, pid, floating state and geometry, plus what relaunching it takes
+# — kind "opencode" with session_id and cwd, or kind "terminal" with cwd
+# and child_cmd. Also the tag order, the monitor geometry and the focused
+# tag and window.
+#
 # Usage:
 #   hc_save-context            save the snapshot (prints the file path)
 #   hc_save-context save       same as above
