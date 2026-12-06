@@ -37,6 +37,9 @@ style = "Bold"
 family = "Ubuntu Mono"
 style = "Italic"
 
+[font]
+size = 12.0
+
 # --- Keyboard Bindings Section ---
 
 [[keyboard.bindings]]
