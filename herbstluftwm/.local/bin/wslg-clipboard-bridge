@@ -1,0 +1,52 @@
+#!/bin/bash
+# wslg-clipboard-bridge — mirror the X CLIPBOARD selection between the
+# nested Xwayland (:1) and WSLg's own display (:0). WSLg bridges :0 to
+# Windows natively; the rootful nested server does not, so this X-to-X
+# hop completes the chain:  app-on-:1 -> :1 -> :0 -> Windows, and back.
+#
+# Poll-and-mirror: read-only selection probes (readers do not need
+# ownership — the copying app holds it); to SET a side we spawn a
+# persistent xclip owner and replace the previous one. A change loop is
+# impossible: after mirroring V onto the other side, both probes read V
+# and go quiet.
+#
+# DISPLAY_OF_NESTED may override the default :1.
+set -u
+
+NESTED="${DISPLAY_OF_NESTED:-:1}"
+WSLG_DISPLAY=":0"
+
+declare -A LAST OWNER
+
+read_clip() {  # read_clip <display> -> current CLIPBOARD text
+    xclip -d "$1" -o -selection clipboard 2>/dev/null
+}
+
+set_clip() {   # set_clip <display> <text> -> persistent owner, replacing old
+    local d="$1" text="$2"
+    [ -n "${OWNER[$d]:-}" ] && kill "${OWNER[$d]}" 2>/dev/null
+    printf '%s' "$text" | xclip -d "$d" -selection clipboard -i -quiet &
+    OWNER[$d]=$!
+}
+
+LAST[$NESTED]=$(read_clip "$NESTED")
+LAST[$WSLG_DISPLAY]=$(read_clip "$WSLG_DISPLAY")
+echo "bridge: nested=$NESTED wslg=$WSLG_DISPLAY (started, quiet until a side changes)"
+
+while true; do
+    sleep 1
+    # :1 -> :0
+    v=$(read_clip "$NESTED" || true)
+    if [ -n "$v" ] && [ "$v" != "${LAST[$NESTED]}" ]; then
+        LAST[$NESTED]="$v"; LAST[$WSLG_DISPLAY]="$v"
+        set_clip "$WSLG_DISPLAY" "$v"
+        continue
+    fi
+    # :0 -> :1
+    v=$(read_clip "$WSLG_DISPLAY" || true)
+    if [ -n "$v" ] && [ "$v" != "${LAST[$WSLG_DISPLAY]}" ]; then
+        LAST[$WSLG_DISPLAY]="$v"; LAST[$NESTED]="$v"
+        set_clip "$NESTED" "$v"
+        continue
+    fi
+done

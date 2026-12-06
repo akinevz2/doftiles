@@ -1,0 +1,22 @@
+# ~/.config/systemd/user/wslg-clipboard-bridge.service
+# Mirrors the X CLIPBOARD between the nested Xwayland (:1) and WSLg's
+# :0 (which bridges to Windows natively). The rootful nested server
+# does not translate selections outward — this X-to-X hop completes
+# the chain: app-on-:1 -> :1 -> :0 -> Windows, and back.
+[Unit]
+Description=WSLg clipboard bridge (nested :1 <-> :0 -> Windows)
+After=check-x-server.service herbst.service
+Requires=check-x-server.service
+# A property of the herbst session (like dunst/compton/polkit-agent):
+# when the WM stops the session ends, and this stops with it.
+BindsTo=herbst.service
+
+[Service]
+Type=simple
+Environment=DISPLAY_OF_NESTED=:1
+# manager env carries DISPLAY=:1 + PULSE_SERVER (probe/unit pins)
+ExecStart=/home/kine/.local/bin/wslg-clipboard-bridge
+# NO automatic restart (session doctrine, 2026-12)
+
+[Install]
+WantedBy=default.target
