@@ -3,29 +3,63 @@
   "compaction": {
     "auto": true,
     "buffer": 6000,
-    "keep": { "tokens": 8000 }
+    "keep": {
+      "tokens": 8000
+    }
   },
-  "plugins": ["./opencode-screencast", "./structured-spec", "./opencode-hlwm-orchestrator", { "package": "./opencode-engage", "options": { "schedule": { "enabled": false } } }],
+  "plugins": [
+    "./opencode-screencast",
+    "./structured-spec",
+    "./opencode-hlwm-orchestrator",
+    {
+      "package": "./opencode-engage",
+      "options": {
+        "schedule": {
+          "enabled": false
+        }
+      }
+    }
+  ],
   "mcp": {
     "servers": {
       "github": {
         "type": "local",
-        "command": ["/home/kine/.local/bin/github-mcp-wrapper"]
+        "command": [
+          "/home/kine/.local/bin/github-mcp-wrapper"
+        ]
       },
       "notion": {
         "type": "local",
-        "command": ["/home/kine/.local/bin/notion-mcp-wrapper"]
+        "command": [
+          "/home/kine/.local/bin/notion-mcp-wrapper"
+        ]
       },
       "job-search": {
         "type": "local",
-        "command": ["/home/kine/.local/bin/job-search-mcp-wrapper"]
+        "command": [
+          "/home/kine/.local/bin/job-search-mcp-wrapper"
+        ]
       }
+    },
+    "aws-mcp": {
+      "type": "local",
+      "command": [
+        "uvx",
+        "mcp-proxy-for-aws-cli@latest",
+        "https://aws-mcp.us-east-1.api.aws/mcp",
+        "--metadata",
+        "INSTALL_SOURCE=aws-cli"
+      ]
     }
   },
   "formatter": true,
   "lsp": true,
   "watcher": {
-    "ignore": ["node_modules/**", "dist/**", ".git/**"]
+    "ignore": [
+      "node_modules/**",
+      "dist/**",
+      ".git/**"
+    ]
   },
   "permission": {
     "doom_loop": "deny",
@@ -85,6 +119,11 @@
     }
   },
   "provider": {
+    "amazon-bedrock": {
+      "options": {
+        "region": "eu-north-1"
+      }
+    },
     "rarebox": {
       "npm": "@ai-sdk/openai-compatible",
       "name": "WS-RAREBOX",
@@ -100,8 +139,12 @@
             "output": 8192
           },
           "modalities": {
-            "input": ["text"],
-            "output": ["text"]
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
           },
           "reasoning": true,
           "tool_call": true
@@ -109,8 +152,12 @@
         "unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF": {
           "name": "Nemotron 3.5 Bolt E4B",
           "modalities": {
-            "input": ["text"],
-            "output": ["text"]
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
           },
           "reasoning": true,
           "tool_call": true
@@ -128,8 +175,12 @@
             "output": 8192
           },
           "modalities": {
-            "input": ["text"],
-            "output": ["text"]
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
           },
           "attachment": true,
           "reasoning": true,
@@ -143,15 +194,17 @@
             "output": 8192
           },
           "modalities": {
-            "input": ["text"],
-            "output": ["text"]
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
           },
           "reasoning": true,
           "tool_call": true
         }
       }
     }
-  },
-  "formatter": true
+  }
 }
-
