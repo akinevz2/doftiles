@@ -26,7 +26,7 @@ foreground = "#f0f0f0"
 shape = "Block"
 
 [font]
-size = 16.0
+size = 12.0
 
 [font.normal]
 family = "Ubuntu Mono"

@@ -1,14 +1,19 @@
 #!/bin/bash
 # nested-display-init — size the nested Xwayland root to the Windows
 # primary screen and pin the session environment. Called by
-# xwayland.service ExecStartPost (the unit's ExecStartPost loop).
+# xwayland.service ExecStartPost.
 #
 # Auto-detect: WSLg interop asks WINDOWS itself (PrimaryScreen.Bounds)
 # — no hardcoded resolution, follows every host change at unit start.
-# The rootful Xwayland exposes an EMULATED RandR mode list; if the
-# detected size has no matching mode the default 640x480 root stays
-# and the mismatch is logged (hc_detect-resolution makes it visible).
 #
+# RACE (2026-12-06 cold-cycle): xrandr can win against Xwayland's own
+# initialization, which then resets the root to the host window's
+# default (640x480). The fix is verify-based: wait for the server,
+# settle, set the mode, VERIFY xdpyinfo, and retry on regression.
+#
+# The rootful Xwayland exposes an EMULATED RandR mode list; if the
+# detected size has no matching mode the default root stays and the
+# mismatch is logged (hc_detect-resolution makes it visible).
 # Runtime resyncs belong to hc_detect-resolution --apply.
 set -u
 
@@ -28,18 +33,30 @@ fi
 # fallback when interop is off (no /mnt/c): leave the root as-is
 [ -n "$SIZE" ] || { echo "nested-display-init: interop unavailable, root stays at default" >&2; exit 0; }
 
-# the nested server opens :1 shortly after ExecStart — bounded wait
+want_w="${SIZE%x*}"; want_h="${SIZE#*x}"
+
+# bounded wait: server ready (xdpyinfo answers) + settle
 i=0
 while [ "$i" -lt 20 ]; do
-    if xrandr --output XWAYLAND0 --mode "$SIZE" >/dev/null 2>&1; then
+    xdpyinfo >/dev/null 2>&1 && break
+    i=$((i + 1)); sleep 0.5
+done
+sleep 1
+
+# set + verify, retry on regression
+i=0
+while [ "$i" -lt 5 ]; do
+    xrandr --output XWAYLAND0 --mode "$SIZE" >/dev/null 2>&1
+    got=$(xdpyinfo 2>/dev/null | grep -F "dimensions:" | grep -o "[0-9]*x[0-9]*" | head -1)
+    if [ "$got" = "$SIZE" ]; then
         systemctl --user set-environment DISPLAY=:1 \
             PULSE_SERVER=unix:/mnt/wslg/PulseServer
-        echo "nested-display-init: root sized $SIZE"
+        echo "nested-display-init: root sized $SIZE (verified)"
         exit 0
     fi
-    i=$((i + 1))
-    sleep 0.5
+    echo "nested-display-init: attempt $((i + 1)): want $SIZE got ${got:-none}" >&2
+    i=$((i + 1)); sleep 1
 done
 
-echo "nested-display-init: no RandR mode matches $SIZE (root stays 640x480)" >&2
+echo "nested-display-init: root did not settle at $SIZE" >&2
 exit 1
