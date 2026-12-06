@@ -1,23 +1,22 @@
 [Unit]
-# ~/.config/systemd/user/xwayland.service — the WSLg X server PROBE.
-# Doctrine (2026-12): the WM runs on WSLg's OWN Xwayland at :0 — the
-# system distro owns /tmp/.X11-unix/X0 (its Weston composites straight
-# into the Windows RDP session), so we NEVER spawn a competing local
-# Xwayland (a local bind on :0 cannot succeed; a :1 would split the
-# session). This unit only VERIFIES the WSLg chain is reachable and
-# pins the display + audio server into the user manager environment
-# before herbst claims the session (Requires= from herbst.service).
-Description=WSLg X server probe: X0 socket + PulseServer reachability
-After=check-x-server.service
+# ~/.config/systemd/user/xwayland.service — the NESTED Xwayland session.
+# Xwayland is dual-role: an X server AND a Wayland client. Attached to
+# WSLg's shared wayland-0 socket it becomes a full X desktop composited
+# by Weston as ONE window in the Windows session — the nested WM host.
+# herbstluftwm owns :1 (an ordinary X server, single WM by definition);
+# :0 stays Weston's (its WM answers the selection — herbst can never
+# claim it). -fullscreen sizes the root to the host window; -geometry
+# is NOT an Xwayland flag (the 2026-12-06 outage).
+Description=nested Xwayland session on :1 (attached to WSLg Weston)
+Before=check-x-server.service
 
 [Service]
-Type=oneshot
-RemainAfterExit=yes
-ExecStart=/bin/sh -c '[ -S /tmp/.X11-unix/X0 ] || { echo "probe: WSLg X0 socket missing" >&2; exit 1; }'
-ExecStart=/bin/sh -c '[ -S /mnt/wslg/PulseServer ] || { echo "probe: WSLg PulseServer socket missing" >&2; exit 1; }'
-# Both sockets live: pin the WSLg display and audio server for every
-# session unit (dunst, compton, terminals inherit the same values).
-ExecStart=/bin/sh -c 'systemctl --user set-environment DISPLAY=localhost:0.0 PULSE_SERVER=unix:/mnt/wslg/PulseServer'
+Type=simple
+Environment=WAYLAND_DISPLAY=wayland-0
+Environment=XDG_SESSION_TYPE=x11
+ExecStart=/usr/bin/Xwayland -fullscreen :1
+# the nested host display + the WSLg audio chain, for every session unit
+ExecStartPost=/bin/sh -c 'systemctl --user set-environment DISPLAY=:1 PULSE_SERVER=unix:/mnt/wslg/PulseServer'
 
 [Install]
 WantedBy=default.target
