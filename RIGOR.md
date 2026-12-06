@@ -121,3 +121,19 @@
       authentication.
 - pipewire is in no manifest since a40fc811, yet ~/.config/pipewire is still
       linked on this machine: dropping a package leaves its links behind.
+## progress outside this file (recorded 2026-12-06, before any merge)
+- ux-fresh-deployer (7 commits, not on main): README heading, makefile path
+      and package table; docs/README.md index; Makefile default goal; three
+      units without /home/kine, four descriptions without VcXsrv; shell
+      exports guard the VS Code editor settings. Addresses part of U2, U3,
+      U4 and the notes on units and editors. Not merged, not deployed.
+- context-snapshot (8 commits incl. this one, not on main): hc_save-context
+      full snapshot, hc_context-recall, hc_session-logoff, the /logoff
+      command and skill note, letsgo. Exercised live on 2026-12-06 (snapshot,
+      a throwaway-tag recall, a real recall after a WSL restart, logoff dry
+      run and real run). No automated test ships with these scripts.
+- main carries da4ff1e5 (livereload skips xwayland, U1); livereload has not
+      been run since that fix.
+- Unchanged on every branch: U5, U6, U7, U8, U9, U10 and the SECURITY note
+      on the tracked credentials file.
+- No guard exists for any finding: stage 3 has not started.
