@@ -28,13 +28,15 @@ case "$BINARY_NAME" in
     paplay) BINARY_NAME="pulseaudio-utils" ;;
     # mesa-utils-bin ships 'glxinfo' (the search heuristic
     # never matches — no shared substring)
-    glxinfo) BINARY_NAME="mesa-utils-bin" ;;
+    glxinfo) BINARY_NAME="mesa-utils" ;;
     # x11-xserver-utils ships 'xset' (the search heuristic
     # never matches — no shared substring)
     xset) BINARY_NAME="x11-xserver-utils" ;;
     # 'xwayland' package ships the Xwayland binary (case-sensitive
     # exact-match fails; the substring heuristic cannot match either)
     Xwayland) BINARY_NAME="xwayland" ;;
+    # policykit-1-gnome ships the agent binary (no shared substring)
+    polkit-gnome-authentication-agent-1) BINARY_NAME="policykit-1-gnome" ;;
 esac
 
 # b) Find the package that contains the binary using apt-cache
