@@ -96,3 +96,7 @@
       all fall back to DejaVu Sans, and no manifest names a font package.
 - polybar/.local/bin/polyctl:12-13: reload kills every polybar process and
       starts the bar without silencing its output.
+- SECURITY, first to fix: poolside/.config/poolside/credentials.json is
+      tracked, holds a 45-character `token`, was pushed to origin/main, and
+      the repository is PUBLIC. The token was not printed or tested. Rotate
+      it, stop tracking the file, then scrub the history (needs approval).
