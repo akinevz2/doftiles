@@ -1,0 +1,45 @@
+#!/bin/bash
+# nested-display-init — size the nested Xwayland root to the Windows
+# primary screen and pin the session environment. Called by
+# xwayland.service ExecStartPost (the unit's ExecStartPost loop).
+#
+# Auto-detect: WSLg interop asks WINDOWS itself (PrimaryScreen.Bounds)
+# — no hardcoded resolution, follows every host change at unit start.
+# The rootful Xwayland exposes an EMULATED RandR mode list; if the
+# detected size has no matching mode the default 640x480 root stays
+# and the mismatch is logged (hc_detect-resolution makes it visible).
+#
+# Runtime resyncs belong to hc_detect-resolution --apply.
+set -u
+
+DISPLAY=:1
+export DISPLAY
+unset WAYLAND_DISPLAY
+
+PS=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
+SIZE=""
+if [ -x "$PS" ]; then
+    SIZE=$(timeout 10 "$PS" -NoProfile -NonInteractive -Command \
+        "Add-Type -AssemblyName System.Windows.Forms; \
+         \$b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; \
+         Write-Output (\$b.Width.ToString() + 'x' + \$b.Height.ToString())" \
+        2>/dev/null | tr -d "\r")
+fi
+# fallback when interop is off (no /mnt/c): leave the root as-is
+[ -n "$SIZE" ] || { echo "nested-display-init: interop unavailable, root stays at default" >&2; exit 0; }
+
+# the nested server opens :1 shortly after ExecStart — bounded wait
+i=0
+while [ "$i" -lt 20 ]; do
+    if xrandr --output XWAYLAND0 --mode "$SIZE" >/dev/null 2>&1; then
+        systemctl --user set-environment DISPLAY=:1 \
+            PULSE_SERVER=unix:/mnt/wslg/PulseServer
+        echo "nested-display-init: root sized $SIZE"
+        exit 0
+    fi
+    i=$((i + 1))
+    sleep 0.5
+done
+
+echo "nested-display-init: no RandR mode matches $SIZE (root stays 640x480)" >&2
+exit 1

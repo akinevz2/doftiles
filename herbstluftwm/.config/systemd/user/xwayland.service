@@ -16,7 +16,7 @@ Environment=WAYLAND_DISPLAY=wayland-0
 Environment=XDG_SESSION_TYPE=x11
 ExecStart=/usr/bin/Xwayland -fullscreen :1
 # the nested host display + the WSLg audio chain, for every session unit
-ExecStartPost=/bin/sh -c 'systemctl --user set-environment DISPLAY=:1 PULSE_SERVER=unix:/mnt/wslg/PulseServer'
+ExecStartPost=/home/kine/.local/bin/nested-display-init
 
 [Install]
 WantedBy=default.target
