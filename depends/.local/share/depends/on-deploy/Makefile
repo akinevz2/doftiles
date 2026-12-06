@@ -45,16 +45,25 @@ uninstall:
 	@rm -f "$(ARTIFACT)"
 
 # one logical operation: the bun toolchain assurance (bun or its npm
-# bootstrap; GOVERNED checks: bun -> npm -> a loud error naming both)
+# bootstrap; GOVERNED checks: bun -> npm -> npm through the platform -> a
+# loud error naming both). npm itself is not guaranteed on a fresh
+# machine: when it is absent the platform deploy script resolves it
+# (ubuntu.deploy install npm -> `sudo apt install npm`, a root grant on a
+# tty) before the npm bootstrap of bun runs.
 bun-ensure:
 	@if command -v bun >/dev/null 2>&1; then \
 		echo "depends: bun present already"; \
-	elif command -v npm >/dev/null 2>&1; then \
-		echo "depends: bun missing; npm install"; \
+	elif ! command -v npm >/dev/null 2>&1; then \
+		dep="$(HOME)/.local/bin/install/ubuntu.deploy"; \
+		[ -x "$$dep" ] || { echo "depends: NPM REQUIRED; install nodejs/npm, then: npm i -g bun" >&2; exit 2; }; \
+		echo "depends: npm missing; platform install through $$dep"; \
+		cmd="$$("$$dep" install npm 2>/dev/null)" \
+			|| { echo "depends: NPM REQUIRED; install nodejs/npm, then: npm i -g bun" >&2; exit 2; }; \
+		sh -c "$$cmd" || { echo "depends: npm install FAILED ($$cmd)" >&2; exit 2; }; \
 		npm install --global bun; \
 	else \
-		echo "depends: BUN REQUIRED; npm i -g bun" >&2; \
-		exit 2; \
+		echo "depends: bun missing; npm install"; \
+		npm install --global bun; \
 	fi
 
 build: deps-install compile rename-artifact

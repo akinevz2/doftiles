@@ -29,6 +29,10 @@ case "$BINARY_NAME" in
     # pulseaudio-utils ships 'paplay' (the notification player behind
     # dunst-sound; the search never returns it — same reason)
     paplay) BINARY_NAME="pulseaudio-utils" ;;
+    # policykit-1-gnome ships 'polkit-gnome-authentication-agent-1'
+    # (the polkit-agent.service ExecStart — gdebi's apt step raises
+    # the pkexec dialog through it; the search never returns it)
+    polkit-gnome-authentication-agent-1) BINARY_NAME="policykit-1-gnome" ;;
 esac
 
 # b) Find the package that contains the binary using apt-cache

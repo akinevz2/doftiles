@@ -90,7 +90,7 @@ DEPS_MAKEFILE = -C $(CURDIR)/$(1) --no-print-directory -f \
 	install all stow wm bashrc \
 	restow unstow clean status services-check services-start \
 	services-stop services-headless services-headless-drop \
-	restart update ff-to-development help add-packages
+	restart update ff-to-development describe help add-packages
 
 # ── depends ────────────────────────────────────────────────────────────
 # PHASE 1 of the bootstrap: submodules at their tracked-branch tips
@@ -253,6 +253,9 @@ help:
 	@echo "      (dots + submodules), rebase onto origin/main + each"
 	@echo "      submodule's tip, record the pins — never pushes;"
 	@echo "      the user branch tracks origin/main (DEPLOY=0: no build)"
+	@echo "  describe   propose a commit message for the STAGED changes"
+	@echo "      (opencode run; read-only — commit and push yourself;"
+	@echo "      MODEL=<provider/model>, DESCRIBE_BYTES=<n>)"
 	@echo "  commit     on-deploy contribute: report + sync + publish"
 	@echo "      dots + submodules (branching only on conflicts)"
 	@echo "  force-upgrade  pull + healing clean + the depends re-anchor/rebuild"
@@ -667,6 +670,22 @@ ff-to-development:
 	git diff --cached --quiet || { git commit -q -m "pins: submodules at their origin tips (ff-to-development)"; echo "ff-to-development: recorded the new submodule commits"; }; \
 	echo "ff-to-development: $$cur is ready — review, then: git push -u origin $$cur  (merge request against main)"; \
 	if [ "$(DEPLOY)" != "0" ]; then $(SELF) stow SYNC=0; fi
+
+# describe — the commit-message helper: hands the STAGED changes to
+# opencode (one non-interactive `opencode run`) and prints a proposed
+# commit message. READ-ONLY: stages nothing, commits nothing, pushes
+# nothing — the operator reviews, commits and pushes their branch:
+#   git add -p ...; make describe; git commit; git push -u origin <branch>
+# Nothing staged = exit 2 (the diff is the whole input). The diff is
+# capped (DESCRIBE_BYTES, default 60000) so a huge staging set still
+# fits one prompt; the model is the opencode default (MODEL=...).
+DESCRIBE_BYTES ?= 60000
+describe:
+	@git diff --cached --quiet && { \
+		echo "describe: nothing staged — stage the changes first (git add -p)" >&2; exit 2; }; \
+	opencode run "$(if $(MODEL),--model $(MODEL),)" \
+		"You are writing a git commit message. Below is the staged diff of the repository '$$(git rev-parse --show-toplevel)'. Reply with ONLY the commit message: a summary line of at most 72 characters in the imperative mood, then, only if the change needs it, a blank line and a short body explaining what changed and why. No markdown code fences, no preamble, no explanation of your process. If the diff is truncated, describe what is shown." \
+		"STAGED DIFF:" "$$(git diff --cached | head -c $(DESCRIBE_BYTES))"
 
 # commit — the push-side delegate: on-deploy contribute (DEPRECATED by
 # the origin-sync routing rule — plain git is the routing until its

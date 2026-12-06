@@ -7,6 +7,10 @@
 Description=polkit GNOME authentication agent (inside VcXsrv)
 After=check-x-server.service herbst.service
 Requires=check-x-server.service
+# A property of the herbst session (like dunst/compton): bound to the
+# WM — when herbst.service stops (the X server closed, the session
+# ended) this unit stops with it.
+BindsTo=herbst.service
 
 [Service]
 Type=simple
@@ -17,8 +21,6 @@ Environment=XDG_SESSION_TYPE=x11
 UnsetEnvironment=WAYLAND_DISPLAY
 # NO automatic restart (session doctrine, 2026-12): the session units are
 # not relaunched on exit — when the X server goes away the session ends.
-# Nothing is BindsTo the WM: the agent simply stays running across a
-# herbst reload.
 ExecStart=/usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1
 
 [Install]

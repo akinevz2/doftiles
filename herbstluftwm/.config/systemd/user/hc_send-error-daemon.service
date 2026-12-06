@@ -1,9 +1,13 @@
 # hc_send-error-daemon — surfaces herbstluftwm errors from the unit
 # journal as desktop notifications (see the script header).
-# Independent of X/WM ordering: starts with the user session.
+# A property of the herbst session (like dunst/compton): ordered after
+# the WM and bound to it — when herbst.service stops (the X server
+# closed, the session ended) this unit stops with it.
 
 [Unit]
 Description=herbstluftwm error notifier (journal follow -> dunst)
+After=check-x-server.service herbst.service
+BindsTo=herbst.service
 
 [Service]
 # DISPLAY is inherited from the user manager environment (check-x-server).
