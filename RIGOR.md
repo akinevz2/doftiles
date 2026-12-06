@@ -59,3 +59,7 @@
       hard link into the submodule checkout, so a submodule update that
       replaces the file leaves the old content until link runs again; not
       checked whether a routine deploy re-runs link | guard: none
+- [ ] U8 | */.local/share/depends/*/Makefile (blitch, herbctl) | build does not
+      depend on toolchain, and it depends on link, which needs on-deploy: on a
+      fresh machine bun or on-deploy is missing and the failure is cryptic |
+      guard: none
