@@ -28,6 +28,8 @@ TimeoutStartSec=10
 Environment=XDG_SESSION_TYPE=x11
 UnsetEnvironment=WAYLAND_DISPLAY
 ExecStart=/usr/bin/herbstluftwm
+# sizing + env pin AFTER the WM is up (see nested-display-init)
+ExecStartPost=/home/kine/.local/bin/nested-display-init
 # NO automatic restart (session doctrine, 2026-12): the WM is not
 # relaunched on exit — when the X server goes away (the Xwayland window
 # closed from the Windows desktop, Requires=xwayland) the session ends
