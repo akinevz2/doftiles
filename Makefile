@@ -84,6 +84,10 @@ RECONFIGURE_REASON := $(shell cd "$(CURDIR)" && \
 DEPS_MAKEFILE = -C $(CURDIR)/$(1) --no-print-directory -f \
 	.local/share/depends/$(1)/Makefile
 
+# No target given: show the help instead of running the first target
+# (`depends` syncs submodules — a surprising result for a bare `make`).
+.DEFAULT_GOAL := help
+
 .PHONY: depends bootstrap trust toolchain submodules bun rustup force-upgrade configure livereload \
 	depends-% \
 	on-deploy \
