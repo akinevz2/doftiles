@@ -21,3 +21,22 @@
       20-commit audit | guard: script (node_modules sweep check FAIL +
       generic-contribute-subject WARN advisories)
 ## waived
+
+# scope: deployment user-friendliness and least surprise (2026-12-06)
+# note: the guard named above as scripts/rigor runs as `make rigor`
+# (depends/.local/bin/rigor); scripts/ does not exist in this repo.
+## pairs
+- README commands <-> Makefile targets and on-deploy commands
+- README display setup <-> session units (xwayland, check-x-server, herbst)
+- doftiles.conf records <-> the components that read them (X_DPI -> autostart)
+- routine reload recipes <-> systemd unit relationships
+- first session on a new machine <-> defaults (DPI, font size) and hints
+- deploy output ("reloaded", "SUCCESS") <-> actual session state
+## invariants
+- every command the README tells a user to run exists and does as described.
+- a routine reload never stops the X server or the window manager.
+- a recorded setting is read by the component it configures.
+- a first session on an unconfigured machine is readable without an agent.
+- docs name only files, targets and services that exist.
+- success is announced only after the effect is verified.
+## findings
