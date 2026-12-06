@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# wrapped-kitty — kitty as the WM-launched TERMINAL, with kitty's parser
+# diagnostics kept off stderr.
+#
+# WHY: herbstluftwm connects a spawned child's stderr to its own log. kitty
+# prints "[PARSE ERROR] ..." and "Malformed OSC ..." there whenever a program
+# in the terminal emits a sequence this kitty build (0.32.2) does not know —
+# OpenCode's TUI does so several times a minute (OSC 7501, modes 2027/2031,
+# OSC 99, modifyOtherKeys). Only those diagnostic lines are dropped; every
+# other stderr line (config errors, startup failures) still passes through.
+# Nothing is swallowed when kitty itself cannot start: that failure is the
+# exec below and is never filtered.
+
+exec /usr/bin/kitty "$@" 2> >(grep --line-buffered -vE '^\[[0-9]+ [0-9:.]+\] (\[PARSE ERROR\]|Malformed OSC) ' >&2)
