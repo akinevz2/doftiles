@@ -67,3 +67,7 @@
       trust step run by make bootstrap approves every blocked install script
       in every submodule without asking, and reports it only afterwards |
       guard: none
+- [ ] U10 | himalaya/.config/himalaya/config.toml:10,26,40 | the tracked mail
+      config names the maintainer's three accounts (one default), so a new
+      user deploys someone else's mail identity; no secrets are included |
+      guard: none
