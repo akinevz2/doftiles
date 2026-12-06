@@ -236,6 +236,9 @@ keyreg $Mod-s spawn ~/.local/bin/herbctl jump south
 # -> use_previous + the tag removes.
 keyreg $Mod-q spawn ~/.local/bin/herbctl remove --frame
 
+# Mod-z: the glance-clock toggle (dclock, floating layer, bottom-right)
+keyreg $Mod-z spawn ~/.local/bin/hc_time_toggle
+
 # peek floats; when the floating layer is empty (or every float is
 # hidden), offer the hidden windows via rofi. The picker (migrated from
 # polyframes hidden) branches on the hidden count: none -> the
@@ -384,9 +387,8 @@ keyreg $ModCtrl-v spawn ~/.local/bin/herbctl frame right
 ### TAGS ###
 herb set swap_monitors_to_get_tag 0
 
-# start with ONE tag ("new"); further tags appear on demand
-# (app rules, the create-a-tag palette, or use_index --reserve flows)
-herb rename default new || true
+# start with ONE tag (the stock "default"); further tags appear on
+# demand (app rules, the create-a-tag palette, or use_index --reserve flows)
 
 tag_keys=( {1..9} 0 )
 for i in "${!tag_keys[@]}" ; do
