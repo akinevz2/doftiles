@@ -1,0 +1,280 @@
+#!/usr/bin/env bash
+# hc_context-recall
+# Rebuild the workspace from the snapshot hc_save-context wrote
+# (~/.cache/herbstluftwm/context.json): the tags, their frame layouts,
+# and the terminals that were in them — OpenCode terminals reopened on
+# their saved sessions, plain terminals reopened in their saved
+# directories.
+#
+# Per saved tag, in this order:
+#   1. windows already on the tag are MINIMIZED, which takes them out of
+#      their frames; the frame layout is then replaced by the saved one,
+#      so the old splits are gone;
+#   2. each saved window of the tag is relaunched, in saved order, into
+#      its saved frame (a one-time rule places the next window);
+#   3. the windows minimized in step 1 are restored into the LAST frame
+#      that received a relaunched window.
+#
+# The script never switches the viewed tag and never closes a window.
+# A window that fails to appear in time is reported and skipped.
+#
+# Usage:
+#   hc_context-recall                 restore every tag in the snapshot
+#   hc_context-recall --tag NAME      restore only this tag (repeatable)
+#   hc_context-recall --dry-run       print the plan, change nothing
+#   hc_context-recall --snapshot F    read this file instead of the default
+#   hc_context-recall --wait SECONDS  how long to wait for each window
+#                                     (default 15)
+#   hc_context-recall -h/--help       show this help
+#
+# Requires: herbstclient, herbstutil, jq, alacritty, and opencode on PATH
+# (or in ~/.bun/bin) for the OpenCode terminals.
+set -euo pipefail
+
+DISPLAY=${DISPLAY:-localhost:0.0}
+export DISPLAY
+
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/herbstluftwm"
+SNAP_FILE="$CACHE_DIR/context.json"
+
+dry=0
+wait_secs=15
+tags_wanted=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --dry-run) dry=1 ;;
+        --snapshot) SNAP_FILE="${2:?--snapshot needs a file}"; shift ;;
+        --wait) wait_secs="${2:?--wait needs a number}"; shift ;;
+        --tag) tags_wanted+=("${2:?--tag needs a name}"); shift ;;
+        -h|--help)
+            end=$(grep -nE '^[^#[:space:]]' "$0" | head -n 1 | cut -d: -f1)
+            sed -n "2,$((end - 1))p" "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "hc_context-recall: unknown argument: $1 (try -h)" >&2
+            exit 1
+            ;;
+    esac
+    shift
+done
+
+[ -r "$SNAP_FILE" ] || { echo "hc_context-recall: no snapshot at $SNAP_FILE (run hc_save-context first)" >&2; exit 1; }
+jq -e . "$SNAP_FILE" >/dev/null 2>&1 || { echo "hc_context-recall: $SNAP_FILE is not valid JSON" >&2; exit 1; }
+
+tag_exists() {
+    herbstclient attr "tags.by-name.$1.name" >/dev/null 2>&1
+}
+
+# every window id the window manager knows right now
+all_wids() {
+    herbstutil attr clients | jq -r '.children[] | rtrimstr(".")'
+}
+
+# the window ids on a tag, in the order its layout tree lists them
+wids_on_tag() {
+    herbstclient dump "$1" 2>/dev/null | grep -oE '0x[0-9a-f]+' || true
+}
+
+wid_attr() {
+    herbstclient attr "clients.$1.$2" 2>/dev/null || printf ''
+}
+
+# ---- layout helpers (jq over the printed layout tree) -----------------
+# A tree is (split TYPE:FRACTION:SELECTED child child) and (clients
+# ALGORITHM:COUNT id ...). Frames are numbered in reading order. The
+# SELECTED digit of each split says which of its two children holds the
+# tag's selected frame.
+
+# the frame number of window $2 in tree $1
+frame_of() {
+    jq -rn --arg tree "$1" --arg wid "$2" '
+        [($tree | scan("\\(clients|0x[0-9a-f]+"))]
+        | reduce .[] as $t ({leaf: 0, found: null};
+            if $t == "(clients" then .leaf += 1
+            elif $t == $wid then .found = .leaf - 1
+            else . end)
+        | .found'
+}
+
+# tree $1 with its window ids removed (the frames stay)
+tree_empty() {
+    jq -rn --arg tree "$1" '$tree | gsub(" 0x[0-9a-f]+"; "")'
+}
+
+# tree $1 with the frame $2 selected: every split on the way to that
+# frame selects the child that contains it; other splits keep their value
+tree_select() {
+    jq -rn --arg tree "$1" --argjson frame "$2" '
+        def tokens: $tree | [scan("\\(|\\)|[^()]+")];
+        (tokens | reduce .[] as $t ({open: false, st: [], leaf: 0, n: 0, sel: null};
+            if $t == "(" then .open = true
+            elif .open and ($t | startswith("split")) then
+                .open = false | .n += 1 | .st += [{split: .n, done: 0}]
+            elif .open and ($t | startswith("clients")) then
+                .open = false | .leaf += 1
+                | (if .sel == null and .leaf == $frame + 1 then
+                       .sel = ([.st[] | {key: (.split | tostring), value: .done}] | from_entries)
+                   else . end)
+                | .st += [{leaf: true, done: 0}]
+            elif .open then .open = false
+            elif $t == ")" and (.st | length) > 0 then
+                (.st[-1]) as $top | .st = .st[:-1]
+                | (if (.st | length) > 0 and ($top | has("split") or has("leaf"))
+                   then .st[-1].done += 1 else . end)
+            else . end) | .sel) as $sel
+        | if $sel == null then $tree else
+            (tokens | reduce .[] as $t ({k: 0, out: []};
+                if ($t | startswith("split ")) then
+                    .k += 1 | (.k | tostring) as $kn
+                    | .out += [ if $sel[$kn] != null
+                        then ($t | sub(":[01](?<tail> *)$"; ":\($sel[$kn])\(.tail)"))
+                        else $t end ]
+                else .out += [$t] end) | .out | join(""))
+          end'
+}
+
+# ---- the plan ----------------------------------------------------------
+
+mapfile -t saved_tags < <(jq -r '.tags[]' "$SNAP_FILE")
+if [ ${#tags_wanted[@]} -gt 0 ]; then
+    saved_tags=()
+    for want in "${tags_wanted[@]}"; do
+        jq -e --arg t "$want" '.tags | index($t)' "$SNAP_FILE" >/dev/null \
+            || { echo "hc_context-recall: tag '$want' is not in the snapshot" >&2; exit 1; }
+        saved_tags+=("$want")
+    done
+fi
+
+OPCODE=$(command -v opencode || printf '%s/.bun/bin/opencode' "$HOME")
+[ -x "$OPCODE" ] || OPCODE=""
+
+say() {
+    if [ "$dry" -eq 1 ]; then
+        printf 'would: %s\n' "$*"
+    else
+        printf '%s\n' "$*"
+    fi
+}
+
+# ---- restore -----------------------------------------------------------
+
+for tag in "${saved_tags[@]}"; do
+    tree=$(jq -r --arg t "$tag" '.layouts[$t] // empty' "$SNAP_FILE")
+    [ -n "$tree" ] || { echo "hc_context-recall: $tag: no layout saved, skipped" >&2; continue; }
+    printf '== %s ==\n' "$tag"
+
+    # the saved windows of this tag, in layout order, that can be relaunched
+    plan_wids=()
+    plan_kinds=()
+    plan_frames=()
+    for wid in $(printf '%s' "$tree" | grep -oE '0x[0-9a-f]+'); do
+        kind=$(jq -r --arg w "$wid" '.clients[$w].kind // ""' "$SNAP_FILE")
+        case "$kind" in
+            opencode|terminal) ;;
+            *) say "skip $wid: not a relaunchable terminal ($kind)"
+               continue ;;
+        esac
+        plan_wids+=("$wid")
+        plan_kinds+=("$kind")
+        plan_frames+=("$(frame_of "$tree" "$wid")")
+    done
+
+    # step 1: the windows already on the tag are minimized
+    old_wids=()
+    tag_exists "$tag" || { say "add tag $tag"; [ "$dry" -eq 1 ] || herbstclient add "$tag"; }
+    for wid in $(wids_on_tag "$tag"); do
+        old_wids+=("$wid")
+        say "minimize $wid (was on $tag)"
+    done
+
+    # the frame the minimized windows will return to: the last one that
+    # receives a relaunched window, or the last frame when none does
+    last_frame=$(printf '%s' "$tree" | grep -oE '\(clients' | wc -l)
+    last_frame=$((last_frame - 1))
+    [ ${#plan_frames[@]} -gt 0 ] && last_frame=${plan_frames[-1]}
+
+    # step 2: the saved layout, with that frame selected
+    say "load layout of $tag ($(printf '%s' "$tree" | grep -oE '\(clients' | wc -l) frames), frame $last_frame selected"
+
+    # step 3: relaunch each saved window into its frame
+    for i in "${!plan_wids[@]}"; do
+        wid=${plan_wids[$i]}
+        kind=${plan_kinds[$i]}
+        frame=${plan_frames[$i]}
+        cwd=$(jq -r --arg w "$wid" '.clients[$w].cwd // ""' "$SNAP_FILE")
+        session=$(jq -r --arg w "$wid" '.clients[$w].session_id // ""' "$SNAP_FILE")
+        floating=$(jq -r --arg w "$wid" '.clients[$w].floating // false' "$SNAP_FILE")
+        if [ -z "$cwd" ] || [ ! -d "$cwd" ]; then
+            say "note: $wid: directory '${cwd:-none}' is gone, using $HOME"
+            cwd=$HOME
+        fi
+        if [ "$kind" = opencode ]; then
+            [ -n "$session" ] && [ -n "$OPCODE" ] || {
+                say "skip $wid: OpenCode terminal without a session id or without opencode"
+                continue; }
+            say "launch OpenCode session $session in frame $frame ($cwd)"
+        else
+            say "launch a terminal in frame $frame ($cwd)"
+        fi
+        [ "$floating" = true ] && say "  floating at $(jq -r --arg w "$wid" '.clients[$w].floating_geometry' "$SNAP_FILE")"
+    done
+    say "restore ${#old_wids[@]} minimized window(s) into frame $last_frame"
+
+    [ "$dry" -eq 1 ] && continue
+
+    for wid in "${old_wids[@]}"; do
+        herbstclient attr "clients.$wid.minimized" on
+    done
+    herbstclient load "$tag" "$(tree_select "$(tree_empty "$tree")" "$last_frame")"
+
+    placed=0
+    for i in "${!plan_wids[@]}"; do
+        wid=${plan_wids[$i]}
+        kind=${plan_kinds[$i]}
+        frame=${plan_frames[$i]}
+        cwd=$(jq -r --arg w "$wid" '.clients[$w].cwd // ""' "$SNAP_FILE")
+        session=$(jq -r --arg w "$wid" '.clients[$w].session_id // ""' "$SNAP_FILE")
+        floating=$(jq -r --arg w "$wid" '.clients[$w].floating // false' "$SNAP_FILE")
+        if [ -z "$cwd" ] || [ ! -d "$cwd" ]; then cwd=$HOME; fi
+        if [ "$kind" = opencode ] && { [ -z "$session" ] || [ -z "$OPCODE" ]; }; then continue; fi
+
+        before=" $(all_wids | tr '\n' ' ')"
+        rule="once instance=ctx-recall tag=$tag index=$frame focus=off"
+        [ "$floating" = true ] && rule="$rule floating=on"
+        # shellcheck disable=SC2086
+        herbstclient rule $rule >/dev/null
+        if [ "$kind" = opencode ]; then
+            setsid alacritty --class ctx-recall,ctx-recall --working-directory "$cwd" -e "$OPCODE" -s "$session" >/dev/null 2>&1 &
+        else
+            setsid alacritty --class ctx-recall,ctx-recall --working-directory "$cwd" >/dev/null 2>&1 &
+        fi
+
+        # wait for that window: a new window id, on this tag
+        new=""
+        waited=0
+        while [ "$waited" -lt $((wait_secs * 5)) ]; do
+            sleep 0.2
+            waited=$((waited + 1))
+            for cand in $(all_wids); do
+                case "$before" in *" $cand "*|"$cand "*|*" $cand") continue ;; esac
+                [ "$(wid_attr "$cand" tag)" = "$tag" ] && { new=$cand; break; }
+            done
+            [ -n "$new" ] && break
+        done
+        if [ -z "$new" ]; then
+            echo "  $wid: the window did not appear within ${wait_secs}s, skipped" >&2
+            continue
+        fi
+        placed=$((placed + 1))
+        if [ "$floating" = true ]; then
+            geometry=$(jq -r --arg w "$wid" '.clients[$w].floating_geometry // ""' "$SNAP_FILE")
+            [ -n "$geometry" ] && herbstclient attr "clients.$new.floating_geometry" "$geometry" 2>/dev/null || true
+        fi
+    done
+
+    for wid in "${old_wids[@]}"; do
+        herbstclient attr "clients.$wid.minimized" off
+    done
+    printf '%s: %d window(s) relaunched, %d restored into frame %d\n' "$tag" "$placed" "${#old_wids[@]}" "$last_frame"
+done
