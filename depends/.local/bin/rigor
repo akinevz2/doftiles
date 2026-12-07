@@ -9,13 +9,36 @@
 # 7 git-identity-untracked     shell/.my-credentials is not tracked
 # Usage: rigor [repository-path]   (exit 1 when a check fails)
 # After changing this script run: sh depends/.local/share/rigor/proof.sh
+#
+# The branch named after the current user (id -un) is that user's personal
+# line: there the PERSONAL checks (2, 5, 6, 7) do not fail. They report what
+# they found in green instead. Check 1 is never exempt: a tracked
+# credentials file publishes a key wherever it is committed.
 
 REPO="${1:-$(cd "$(dirname "$0")/../../.." && pwd)}"
 cd "$REPO" || exit 2
 failed=0
+USER_NAME=$(id -un 2>/dev/null)
+BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
+PERSONAL=" unit-home-paths home-paths personal-packages git-identity-untracked "
+
+# report NAME DETAIL — a check found something. On the user's own branch a
+# personal check is allowed and says so in green; otherwise it fails.
+report() {
+    case "$PERSONAL" in
+        *" $1 "*) personal=1 ;;
+        *) personal="" ;;
+    esac
+    if [ -n "$personal" ] && [ -n "$USER_NAME" ] && [ "$BRANCH" = "$USER_NAME" ]; then
+        printf '\033[32muser  %s (allowed on the %s branch): %s\033[0m\n' "$1" "$BRANCH" "$2"
+    else
+        printf "FAIL %s:%s\n" "$1" "$2"
+        failed=1
+    fi
+}
 
 # Check 1: tracked credentials files
-hits=$(git ls-files | grep -E '(^|/)credentials\.json$')
+hits=$(git ls-files | grep -E '(^|/)credentials\.json$' | tr '\n' ' ')
 if [ -n "$hits" ]; then
     printf "FAIL tracked-credentials:%s\n" "$hits"
     failed=1
@@ -24,10 +47,9 @@ else
 fi
 
 # Check 2: unit files with hardcoded home paths
-hits=$(git grep -nE '/home/[a-z][a-z0-9_-]*/' -- '*.service')
+hits=$(git grep -nE '/home/[a-z][a-z0-9_-]*/' -- '*.service' | tr '\n' ' ')
 if [ -n "$hits" ]; then
-    printf "FAIL unit-home-paths:%s\n" "$hits"
-    failed=1
+    report unit-home-paths "$hits"
 else
     printf "ok   unit-home-paths\n"
 fi
@@ -61,32 +83,28 @@ fi
 
 # Check 5: no tracked file names a home directory in writing. $HOME, ~ and
 # %h are the portable forms. RIGOR.md is exempt: it describes past findings.
-hits=$(git grep -nE '/home/[a-z][a-z0-9_-]*/' -- . ':!RIGOR.md')
+hits=$(git grep -nE '/home/[a-z][a-z0-9_-]*/' -- . ':!RIGOR.md' | tr '\n' ' ')
 if [ -n "$hits" ]; then
-    printf "FAIL home-paths:%s\n" "$hits"
-    failed=1
+    report home-paths "$hits"
 else
     printf "ok   home-paths\n"
 fi
 
-# Check 6: personal packages stay on the user branch. poolside is one.
-hits=$(git ls-files | grep -E '^poolside/')
+# Check 6: personal packages stay off the generic branch. poolside is one.
+hits=$(git ls-files | grep -E '^poolside/' | tr '\n' ' ')
 if grep -qx poolside stow.depends 2>/dev/null; then
-    hits="$hits
-stow.depends:poolside"
+    hits="$hits stow.depends:poolside"
 fi
 if [ -n "$hits" ]; then
-    printf "FAIL personal-packages:%s\n" "$(printf '%s' "$hits" | tr '\n' ' ')"
-    failed=1
+    report personal-packages "$hits"
 else
     printf "ok   personal-packages\n"
 fi
 
 # Check 7: the git identity file is personal and must not be tracked.
-hits=$(git ls-files shell/.my-credentials)
+hits=$(git ls-files shell/.my-credentials | tr '\n' ' ')
 if [ -n "$hits" ]; then
-    printf "FAIL git-identity-tracked:%s\n" "$hits"
-    failed=1
+    report git-identity-untracked "$hits"
 else
     printf "ok   git-identity-untracked\n"
 fi

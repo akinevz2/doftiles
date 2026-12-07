@@ -16,6 +16,8 @@ check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: got [$2] 
 new_repo() {
     rm -rf "$T"/* "$T"/.git
     git -C "$T" init -q
+    # the generic line: never the name of the current user (see the last section)
+    git -C "$T" checkout -q -b main
     cp "$DOTS/Makefile" "$DOTS/README.md" "$T/"
     $G add -A
     $G commit -q -m base
@@ -44,6 +46,23 @@ check "home paths: a written-out home directory anywhere fails" "$(count '^FAIL 
 check "the three failures leave the other checks alone" "$(count '^ok ')" 4
 check "the sample exits 1" "$(out >/dev/null; echo $?)" 1
 
+# ---- the user's own branch: personal checks report in green and pass ----
+USER_BRANCH=$(id -un)
+if [ "$USER_BRANCH" = main ]; then
+    echo "skip  the current user is called 'main'; the user-branch case cannot be told apart here"
+else
+    git -C "$T" checkout -q -b "$USER_BRANCH"
+    res=$(out); rc=$?
+    check "user branch: the two personal findings are reported as allowed" "$(printf '%s\n' "$res" | grep -c 'user  ')" 2
+    check "user branch: the report is coloured green" "$(printf '%s\n' "$res" | grep -c $'\033\[32muser ')" 2
+    check "user branch: credentials still fail" "$(printf '%s\n' "$res" | grep -c '^FAIL tracked-credentials:')" 1
+    check "user branch: a tracked credentials file still exits 1" "$rc" 1
+    rm "$T/a/credentials.json"
+    $G add -A && $G commit -q -m no-credentials
+    check "user branch: with no credentials file the guard passes" "$(out >/dev/null; echo $?)" 0
+    git -C "$T" checkout -q main
+fi
+
 rm "$T/a/credentials.json"
 printf 'ExecStart=%%h/.local/bin/x\n' > "$T/units/one.service"
 printf 'path = "$HOME/x"\n' > "$T/config.ini"
@@ -65,7 +84,7 @@ mkdir -p "$T/shell" && mv "$T/shell.my-credentials.tmp" "$T/shell/.my-credential
 $G add -A -f && $G commit -q -m personal
 check "personal packages: a tracked poolside file fails" "$(count '^FAIL personal-packages:.*poolside/a/settings.yaml')" 1
 check "personal packages: a stow list entry for it fails" "$(count '^FAIL personal-packages:.*stow.depends:poolside')" 1
-check "git identity: a tracked identity file fails" "$(count '^FAIL git-identity-tracked:')" 1
+check "git identity: a tracked identity file fails" "$(count '^FAIL git-identity-untracked:')" 1
 $G rm -q -r --cached poolside stow.depends shell/.my-credentials >/dev/null 2>&1
 rm -rf "$T/poolside" "$T/stow.depends" "$T/shell"
 $G commit -q -m generic
