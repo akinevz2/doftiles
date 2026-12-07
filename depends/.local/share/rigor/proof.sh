@@ -1,10 +1,15 @@
 #!/bin/bash
-# Proves the four checks of the rigor guard (depends/.local/bin/rigor) on
-# failing and passing samples. Run it after changing the guard: sh depends/.local/share/rigor/proof.sh
+# Proves the five checks of the rigor guard (depends/.local/bin/rigor) on
+# failing and passing samples. Run it after changing the guard:
+#   sh depends/.local/share/rigor/proof.sh
 set -uo pipefail
-RIGOR=/home/kine/dots/depends/.local/bin/rigor
 DOTS="$(cd "$(dirname "$0")/../../../.." && pwd)"
+RIGOR="$DOTS/depends/.local/bin/rigor"
 T=$(mktemp -d /tmp/opencode/rigor-sample.XXXXXX)
+G="git -C $T -c user.name=sample -c user.email=sample@example.invalid"
+# A sample home directory, assembled from two halves so that this file does
+# not itself contain one written out (the fifth check would flag it).
+SAMPLE_HOME="/ho""me/alice"
 fail=0
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: got [$2] want [$3]"; fail=1; fi; }
 
@@ -12,34 +17,44 @@ new_repo() {
     rm -rf "$T"/* "$T"/.git
     git -C "$T" init -q
     cp "$DOTS/Makefile" "$DOTS/README.md" "$T/"
-    git -C "$T" add -A
-    git -C "$T" -c user.name=sample -c user.email=sample@example.invalid commit -q -m base
+    $G add -A
+    $G commit -q -m base
 }
 out() { sh "$RIGOR" "$T" 2>&1; }
 count() { out | grep -cE "$1"; }
 
 # ---- the clean sample: everything passes ----
 new_repo
-check "clean sample: four checks pass" "$(count '^ok ')" 4
+check "clean sample: five checks pass" "$(count '^ok ')" 5
 check "clean sample: nothing fails" "$(count '^FAIL ')" 0
 check "clean sample exits 0" "$(out >/dev/null; echo $?)" 0
 
-# ---- check 1 and 2: a tracked credentials file and a unit with a home path ----
+# ---- checks 1, 2 and 5: a tracked credentials file, a unit and a config
+# with a home directory written out ----
 mkdir -p "$T/a" "$T/units"
 printf '{"token":"x"}\n' > "$T/a/credentials.json"
-printf 'ExecStart=/home/alice/bin/x\n' > "$T/units/one.service"
-git -C "$T" add -A && git -C "$T" -c user.name=sample -c user.email=sample@example.invalid commit -q -m bad
+printf 'ExecStart=%s/bin/x\n' "$SAMPLE_HOME" > "$T/units/one.service"
+printf 'path = "%s/x"\n' "$SAMPLE_HOME" > "$T/config.ini"
+$G add -A && $G commit -q -m bad
 check "credentials: a tracked credentials.json fails" "$(count '^FAIL tracked-credentials:')" 1
 check "credentials: the file is named" "$(count 'a/credentials.json')" 1
-check "home path: a written-out /home/<name>/ fails" "$(count '^FAIL unit-home-paths:')" 1
-check "home path: file and line are named" "$(count 'units/one.service:1:')" 1
-check "the two failures do not affect the other checks" "$(count '^ok ')" 2
+check "unit home path: a written-out home directory fails" "$(count '^FAIL unit-home-paths:')" 1
+check "unit home path: file and line are named" "$(count '^FAIL unit-home-paths:.*units/one.service:1:')" 1
+check "home paths: a written-out home directory anywhere fails" "$(count '^FAIL home-paths:.*config.ini')" 1
+check "the three failures leave the other checks alone" "$(count '^ok ')" 2
 check "the sample exits 1" "$(out >/dev/null; echo $?)" 1
-rm "$T/a/credentials.json" "$T/units/one.service"
+
+rm "$T/a/credentials.json"
 printf 'ExecStart=%%h/.local/bin/x\n' > "$T/units/one.service"
-git -C "$T" add -A && git -C "$T" -c user.name=sample -c user.email=sample@example.invalid commit -q -m good
-check "home path: the %h form passes" "$(count '^ok   unit-home-paths')" 1
+printf 'path = "$HOME/x"\n' > "$T/config.ini"
+printf 'past finding: %s/x\n' "$SAMPLE_HOME" > "$T/RIGOR.md"
+$G add -A && $G commit -q -m good
+check "unit home path: the %h form passes" "$(count '^ok   unit-home-paths')" 1
+check "home paths: a variable passes and RIGOR.md is exempt" "$(count '^ok   home-paths')" 1
+mkdir -p "$T/b"
+printf '{"token":"x"}\n' > "$T/b/credentials.json"
 check "credentials: an untracked copy does not trip the guard" "$(count '^ok   tracked-credentials')" 1
+rm -rf "$T/b"
 
 # ---- check 3: a make command in the README that is not a target ----
 cp "$DOTS/README.md" "$T/README.md"
