@@ -1,0 +1,26 @@
+#!/bin/sh
+# rigor: checks for dangerous patterns in dotfiles
+
+REPO="${1:-$(cd "$(dirname "$0")/../../.." && pwd)}"
+cd "$REPO" || exit 2
+failed=0
+
+# Check 1: tracked credentials files
+hits=$(git ls-files | grep -E '(^|/)credentials\.json$')
+if [ -n "$hits" ]; then
+    printf "FAIL tracked-credentials:%s\n" "$hits"
+    failed=1
+else
+    printf "ok   tracked-credentials\n"
+fi
+
+# Check 2: unit files with hardcoded home paths
+hits=$(git grep -nE '/home/[a-z][a-z0-9_-]*/' -- '*.service')
+if [ -n "$hits" ]; then
+    printf "FAIL unit-home-paths:%s\n" "$hits"
+    failed=1
+else
+    printf "ok   unit-home-paths\n"
+fi
+
+exit $failed
