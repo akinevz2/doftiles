@@ -160,3 +160,18 @@
 - The proof for all four checks ships as depends/.local/share/rigor/proof.sh
       (15 assertions, failing and passing samples in a throwaway repository).
 - `make rigor` today: 3 pass, unit-home-paths fails on purpose (see above).
+## layout (2026-12-07): main is generic, the user branch is personal
+- ~/dots is checked out to the branch kine and is the LIVE configuration
+      (every stow link points into it); it must never be switched to main
+      while a session runs.
+- ~/development/system is a git worktree of the same repository checked out
+      to main. Generic changes are made there; the guard passes there today
+      (4 of 4, after merging rigor-guards and ux-fresh-deployer).
+- kine is main plus nothing yet. Next: move the personal details from main
+      to kine, one kind per commit, leaving templates on main. Candidates:
+      mail accounts and GPG key (himalaya, mutt, oama), the git name and
+      email, /home/kine in 15 tracked files (opencode 6, shell 2, docs 2,
+      compton 2, herbstluftwm 1, depends 1), the rarebox and vision hosts in
+      the opencode config, the poolside package.
+- ~/development tracks `system` as a stale submodule pointer; it now shows
+      as modified because the worktree lives there. Not changed here.
