@@ -90,3 +90,9 @@ opencode/.config/notion/
 
 # credentials live outside git: the Poolside token file is local only
 poolside/.config/poolside/credentials.json
+
+# env.d: the personal environment package (user branch only). Its live
+# *.env files hold keys and are never tracked, whatever the rule that
+# un-ignores exports.d fragments says; examples and the README are tracked.
+env.d/.local/share/exports.d/*.env
+!env.d/.local/share/exports.d/*.example

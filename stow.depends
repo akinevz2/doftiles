@@ -20,3 +20,4 @@ wsl
 polytags
 polkit
 system-theme
+env.d
