@@ -145,6 +145,30 @@ NOT stowed, NOT tracked by dots git, never enters any deploy flow.
 - Dots submodule sources live under `dots/<pkg>/.local/share/…`, NOT
   under `~/development/system/…`.
 
+## Machine keys (env.d) and how OpenCode gets them
+
+- **Where keys live:** the `env.d` stow package (user branch only) holds this
+  machine's dotenv secrets, one `*.env` file per service, deployed to
+  `~/.local/share/exports.d/`. Its `README` lists the files. Live `*.env`
+  files are NEVER tracked (a dedicated ignore rule); only the README and the
+  `*.example` templates are. To add a key: copy the template, fill it in,
+  confirm with `env-splat --list` (names only, never values).
+- **Who reads them:** `env-splat` (the shell package) and the shell startup
+  (`~/.shellx.rc`) load them into interactive shells.
+- **How OpenCode gets them:** provider keys are written `{env:NAME}` in
+  `opencode.jsonc` and resolved from the SERVER's environment. The background
+  service is started without the shell startup files, so it does not inherit
+  them; the `opencode-envd` plugin (`opencode/.config/opencode/opencode-envd`)
+  reads the same `*.env` files when the server loads its plugins and sets
+  every key that is not already set. After adding a key run `opencode reload`.
+- **Rules for agents:** never print, copy or commit a key value; list names
+  only (`env-splat --list`); never write a key into a tracked file — put it in
+  `env.d/.local/share/exports.d/<service>.env`. Keys that a tool stores itself
+  (`~/.aws`, `~/.git-credentials`, `~/.ssh`, `~/.gnupg`, the oama and opencode
+  login stores) stay where the tool expects them. The git name and email and
+  the Bedrock token are written by `make configure` into
+  `~/.my-credentials-env`, which is also never tracked.
+
 ## Quirks and conventions
 
 0. **opencode-pty daemon leaks zombies**: harmless but unbounded; restart daemon to clear.
