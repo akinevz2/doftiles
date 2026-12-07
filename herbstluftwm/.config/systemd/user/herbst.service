@@ -1,6 +1,6 @@
 # ~/.config/systemd/user/herbst.service
 [Unit]
-Description=herbstluftwm window manager (inside VcXsrv)
+Description=herbstluftwm window manager (X11 session)
 # Headless guard: the WM never starts without a reachable X server —
 # gating is enforced by Requires=check-x-server (the bounded wait-for-X
 # poll that used to be an ExecStartPre here lives THERE now, as the
@@ -29,7 +29,7 @@ Environment=XDG_SESSION_TYPE=x11
 UnsetEnvironment=WAYLAND_DISPLAY
 ExecStart=/usr/bin/herbstluftwm
 # sizing + env pin AFTER the WM is up (see nested-display-init)
-ExecStartPost=/home/kine/.local/bin/nested-display-init
+ExecStartPost=%h/.local/bin/nested-display-init
 # NO automatic restart (session doctrine, 2026-12): the WM is not
 # relaunched on exit — when the X server goes away (the Xwayland window
 # closed from the Windows desktop, Requires=xwayland) the session ends

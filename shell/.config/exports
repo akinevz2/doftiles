@@ -6,13 +6,16 @@ export MOZ_X11_EGL=1
 export LOCAL_BIN=~/.local/bin
 
 # IDE viewing shortcuts 
-export GIT_EDITOR="code --new-window"
+# VS Code as the editor only when it is installed
+if command -v code >/dev/null 2>&1; then
+    export GIT_EDITOR="code --new-window"
+    export VIEW="code"
+    export VISUAL="code"
+fi
 export EDITOR="vim"
-export VIEW="code"
 # VISUAL beats EDITOR for bash's C-x C-e (edit-and-execute-command): the
 # Windows `code` wrapper detaches, so readline would read back an empty
 # buffer instantly. Keep it a blocking terminal editor.
-export VISUAL="code"
 
 export BUNPATH="${HOME}/.bun/bin"
 export PATH="$LOCAL_BIN:$BUNPATH:$PATH"

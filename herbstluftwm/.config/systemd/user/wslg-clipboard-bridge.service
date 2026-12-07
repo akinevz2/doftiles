@@ -15,7 +15,7 @@ BindsTo=herbst.service
 Type=simple
 Environment=DISPLAY_OF_NESTED=:1
 # manager env carries DISPLAY=:1 + PULSE_SERVER (probe/unit pins)
-ExecStart=/home/kine/.local/bin/wslg-clipboard-bridge
+ExecStart=%h/.local/bin/wslg-clipboard-bridge
 # NO automatic restart (session doctrine, 2026-12)
 
 [Install]

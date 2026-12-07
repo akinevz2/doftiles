@@ -2,8 +2,8 @@ clipboard
 blitch
 compton
 depends
-dunst
 get
+dunst
 herbctl
 herbstluftwm
 herbstutil
@@ -17,7 +17,6 @@ polyframes
 poolside
 shell
 wsl
-get
 polytags
 polkit
 system-theme
