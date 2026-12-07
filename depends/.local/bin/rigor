@@ -5,6 +5,8 @@
 # 3 readme-make-targets        every make command named in README.md is a target
 # 4 livereload-keeps-x-server  the livereload recipe skips xwayland
 # 5 home-paths                 no tracked file writes out a /home/<name>/ path
+# 6 personal-packages          personal packages (poolside) stay off this branch
+# 7 git-identity-untracked     shell/.my-credentials is not tracked
 # Usage: rigor [repository-path]   (exit 1 when a check fails)
 # After changing this script run: sh depends/.local/share/rigor/proof.sh
 
@@ -65,6 +67,28 @@ if [ -n "$hits" ]; then
     failed=1
 else
     printf "ok   home-paths\n"
+fi
+
+# Check 6: personal packages stay on the user branch. poolside is one.
+hits=$(git ls-files | grep -E '^poolside/')
+if grep -qx poolside stow.depends 2>/dev/null; then
+    hits="$hits
+stow.depends:poolside"
+fi
+if [ -n "$hits" ]; then
+    printf "FAIL personal-packages:%s\n" "$(printf '%s' "$hits" | tr '\n' ' ')"
+    failed=1
+else
+    printf "ok   personal-packages\n"
+fi
+
+# Check 7: the git identity file is personal and must not be tracked.
+hits=$(git ls-files shell/.my-credentials)
+if [ -n "$hits" ]; then
+    printf "FAIL git-identity-tracked:%s\n" "$hits"
+    failed=1
+else
+    printf "ok   git-identity-untracked\n"
 fi
 
 exit $failed

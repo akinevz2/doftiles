@@ -1,5 +1,5 @@
 #!/bin/bash
-# Proves the five checks of the rigor guard (depends/.local/bin/rigor) on
+# Proves the seven checks of the rigor guard (depends/.local/bin/rigor) on
 # failing and passing samples. Run it after changing the guard:
 #   sh depends/.local/share/rigor/proof.sh
 set -uo pipefail
@@ -25,7 +25,7 @@ count() { out | grep -cE "$1"; }
 
 # ---- the clean sample: everything passes ----
 new_repo
-check "clean sample: five checks pass" "$(count '^ok ')" 5
+check "clean sample: seven checks pass" "$(count '^ok ')" 7
 check "clean sample: nothing fails" "$(count '^FAIL ')" 0
 check "clean sample exits 0" "$(out >/dev/null; echo $?)" 0
 
@@ -41,7 +41,7 @@ check "credentials: the file is named" "$(count 'a/credentials.json')" 1
 check "unit home path: a written-out home directory fails" "$(count '^FAIL unit-home-paths:')" 1
 check "unit home path: file and line are named" "$(count '^FAIL unit-home-paths:.*units/one.service:1:')" 1
 check "home paths: a written-out home directory anywhere fails" "$(count '^FAIL home-paths:.*config.ini')" 1
-check "the three failures leave the other checks alone" "$(count '^ok ')" 2
+check "the three failures leave the other checks alone" "$(count '^ok ')" 4
 check "the sample exits 1" "$(out >/dev/null; echo $?)" 1
 
 rm "$T/a/credentials.json"
@@ -55,6 +55,22 @@ mkdir -p "$T/b"
 printf '{"token":"x"}\n' > "$T/b/credentials.json"
 check "credentials: an untracked copy does not trip the guard" "$(count '^ok   tracked-credentials')" 1
 rm -rf "$T/b"
+
+# ---- checks 6 and 7: a personal package and a tracked git identity ----
+mkdir -p "$T/poolside/a"
+printf 'x\n' > "$T/poolside/a/settings.yaml"
+printf 'poolside\n' > "$T/stow.depends"
+printf 'A User\nuser@example.invalid\n' > "$T/shell.my-credentials.tmp"
+mkdir -p "$T/shell" && mv "$T/shell.my-credentials.tmp" "$T/shell/.my-credentials"
+$G add -A -f && $G commit -q -m personal
+check "personal packages: a tracked poolside file fails" "$(count '^FAIL personal-packages:.*poolside/a/settings.yaml')" 1
+check "personal packages: a stow list entry for it fails" "$(count '^FAIL personal-packages:.*stow.depends:poolside')" 1
+check "git identity: a tracked identity file fails" "$(count '^FAIL git-identity-tracked:')" 1
+$G rm -q -r --cached poolside stow.depends shell/.my-credentials >/dev/null 2>&1
+rm -rf "$T/poolside" "$T/stow.depends" "$T/shell"
+$G commit -q -m generic
+check "personal packages: an absent poolside passes" "$(count '^ok   personal-packages')" 1
+check "git identity: an untracked identity file passes" "$(count '^ok   git-identity-untracked')" 1
 
 # ---- check 3: a make command in the README that is not a target ----
 cp "$DOTS/README.md" "$T/README.md"
