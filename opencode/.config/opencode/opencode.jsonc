@@ -9,6 +9,7 @@
   },
   "plugins": [
     "./opencode-screencast",
+    "./opencode-envd",
     "./structured-spec",
     "./opencode-hlwm-orchestrator",
     {
