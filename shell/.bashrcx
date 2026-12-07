@@ -130,7 +130,7 @@ esac
 #fi
 
 # ─── shared extensions (get/got, git identity, secrets) ──────────────────────
-# Sourced by zsh too (via ~/.zshrc) — keep /home/kine/dots/shell/.shellx.rc
+# Sourced by zsh too (via ~/.zshrc) — keep ~/dots/shell/.shellx.rc
 # POSIX-portable, no bashisms.
 [ -f "$HOME/.shellx.rc" ] && source "$HOME/.shellx.rc"
 

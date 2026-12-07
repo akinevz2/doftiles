@@ -76,12 +76,12 @@ Check herbstclient manual for hooks:
 
 ## File Paths
 
-- Script: `/home/kine/dots/polybar/.config/polybar/scripts/polywins.sh`
-- Scripts: `/home/kine/dots/herbst/.local/bin/`
-- Theme: `/home/kine/dots/rofi/.config/rofi/`
+- Script: `~/dots/polybar/.config/polybar/scripts/polywins.sh`
+- Scripts: `~/dots/herbst/.local/bin/`
+- Theme: `~/dots/rofi/.config/rofi/`
 
 ## Development Notes
 
-- polybar should read from: `/home/kine/dots/polybar/.config/polybar/scripts/polywins.sh`
-- Should be symlinked to: `/home/kine/.config/polybar/scripts/polywins.sh`
+- polybar should read from: `~/dots/polybar/.config/polybar/scripts/polywins.sh`
+- Should be symlinked to: `~/.config/polybar/scripts/polywins.sh`
 - polybar polywin module should be configured to use the symlink

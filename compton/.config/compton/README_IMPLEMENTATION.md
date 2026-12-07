@@ -1,7 +1,7 @@
 # Herbstluftwm Context Menu System - Implementation Guide
 
 ## Quick Start
-1. **Copy the scripts** from `/home/kine/dots/compton/.config/compton/` to your system
+1. **Copy the scripts** from `~/dots/compton/.config/compton/` to your system
 2. **Set executable permissions** on all scripts (`chmod +x`)
 3. **Add bindings** to your herbstluftwm autostart configuration
 4. **Test** the menu by triggering on window titles
@@ -22,11 +22,11 @@
 ### Step 1: Install Required Scripts
 ```bash
 # Copy scripts to your system
-cp /home/kine/dots/compton/.config/compton/* ~/.local/bin/
+cp ~/dots/compton/.config/compton/* ~/.local/bin/
 chmod +x ~/.local/bin/{rofi_hc_context,hc_center,rofi_tags_move,rofi_tags_swap}
 
 # Copy rofi theme
-cp /home/kine/dots/compton/.config/compton/context_menu.rasi ~/.config/rofi/
+cp ~/dots/compton/.config/compton/context_menu.rasi ~/.config/rofi/
 ```
 
 ### Step 2: Update herbstluftwm Configuration

@@ -2,7 +2,7 @@
 
 ## Summary
 
-This document analyzes deviations between the polywins specification and the actual implementation at `/home/kine/dots/polybar/.config/polybar/scripts/polywins.sh`.
+This document analyzes deviations between the polywins specification and the actual implementation at `~/dots/polybar/.config/polybar/scripts/polywins.sh`.
 
 ---
 
@@ -137,7 +137,7 @@ This document analyzes deviations between the polywins specification and the act
 
 1. **Replace inline herbstclient commands with `hc_show`**
    - Modify `raise_or_minimize()` to properly handle all window states
-   - Reference `/home/kine/dots/herbst/.local/bin/hc_show` for expected behavior
+   - Reference `~/dots/herbst/.local/bin/hc_show` for expected behavior
 
 2. **Implement proper window state classification**
    - Detect minimized vs hidden vs floating windows
@@ -180,16 +180,16 @@ This document analyzes deviations between the polywins specification and the act
 - The implementation is significantly more complex than the spec implies
 - The spec is likely a simplified design document, not a full specification
 - The code has evolved beyond the original spec with useful additions
-- `hc_show` in `/home/kine/dots/herbst/.local/bin/hc_show` defines the canonical window unhiding behavior
+- `hc_show` in `~/dots/herbst/.local/bin/hc_show` defines the canonical window unhiding behavior
 
 ---
 
 ## 5. References
 
-- **Spec file**: `/home/kine/dots/polywins/.local/share/polywins.md`
-- **Script**: `/home/kine/dots/polybar/.config/polybar/scripts/polywins.sh`
-- **hc_show helper**: `/home/kine/dots/herbst/.local/bin/hc_show`
-- **rofi_tags helper**: `/home/kine/dots/herbst/.local/bin/rofi_tags`
+- **Spec file**: `~/dots/polywins/.local/share/polywins.md`
+- **Script**: `~/dots/polybar/.config/polybar/scripts/polywins.sh`
+- **hc_show helper**: `~/dots/herbst/.local/bin/hc_show`
+- **rofi_tags helper**: `~/dots/herbst/.local/bin/rofi_tags`
 
 ---
 
