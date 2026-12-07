@@ -137,3 +137,15 @@
 - Unchanged on every branch: U5, U6, U7, U8, U9, U10 and the SECURITY note
       on the tracked credentials file.
 - No guard exists for any finding: stage 3 has not started.
+## guards (stage 3, started 2026-12-07 on branch rigor-guards)
+- depends/.local/bin/rigor created (9e38bc78); `make rigor` runs again. It was
+      missing from the repository and from its history under that path.
+- guard: script | tracked-credentials | fails when a credentials.json is
+      tracked. Proven: a sample with a/credentials.json fails and names it;
+      a sample without it passes; an untracked copy does not trip it.
+- guard: script | unit-home-paths | fails when a *.service holds a written-out
+      /home/<name>/ path. Proven: /home/alice/ fails with file and line;
+      %h/ passes. Currently FAILING on purpose: three units on main still
+      carry /home/kine; the fix sits on ux-fresh-deployer.
+- Written by a local GLM session under an exact brief, interrupted before
+      its commit; the script was reviewed and committed by the main agent.
