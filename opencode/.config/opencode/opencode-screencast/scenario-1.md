@@ -96,7 +96,7 @@ is created next, so the terminal appears as a floating client.
 
 ```hlwm
 rule once tag=recording floating=on focus=on
-spawn alacritty --class ScreencastCmd --title screencast-term1 -e /home/kine/development/system/screencast_scripts/bin/screencast-shell screencast-term1
+spawn alacritty --class ScreencastCmd --title screencast-term1 -e ~/development/system/screencast_scripts/bin/screencast-shell screencast-term1
 use recording
 ```
 
@@ -111,7 +111,7 @@ Now a second controlled terminal — with no rule in place this one joins
 the tiling layout instead of floating.
 
 ```hlwm
-spawn alacritty --class ScreencastCmd --title screencast-term2 -e /home/kine/development/system/screencast_scripts/bin/screencast-shell screencast-term2
+spawn alacritty --class ScreencastCmd --title screencast-term2 -e ~/development/system/screencast_scripts/bin/screencast-shell screencast-term2
 ```
 
 And inside it, we put the frame back into tiling mode:
@@ -129,7 +129,7 @@ A third controlled terminal, floated again by the same one-shot rule:
 ```hlwm
 use recording
 rule once tag=recording floating=on focus=on
-spawn alacritty --class ScreencastCmd --title screencast-term3 -e /home/kine/development/system/screencast_scripts/bin/screencast-shell screencast-term3
+spawn alacritty --class ScreencastCmd --title screencast-term3 -e ~/development/system/screencast_scripts/bin/screencast-shell screencast-term3
 use recording
 ```
 

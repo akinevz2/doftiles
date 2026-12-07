@@ -225,7 +225,7 @@ exec tmux attach-session -t "=$SESSION"
 
 **Concerns**:
 - Example in docs is out of sync with script format (e.g., missing `run_task` instructions)
-- Version pinning in script examples (`/home/kine/development/...`)
+- Version pinning in script examples (`~/development/...`)
 
 ---
 
@@ -553,7 +553,7 @@ try {
 
 **Location**: `bin/screencastctl` line 133, `scenario-1.md` line 99
 
-**Issue**: Script paths are hardcoded (`/home/kine/development/system/...`).
+**Issue**: Script paths are hardcoded (`~/development/system/...`).
 
 **Impact**: Not portable across machines/directories.
 

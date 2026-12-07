@@ -4,6 +4,7 @@
 # 2 unit-home-paths            no *.service holds a written-out /home/<name>/
 # 3 readme-make-targets        every make command named in README.md is a target
 # 4 livereload-keeps-x-server  the livereload recipe skips xwayland
+# 5 home-paths                 no tracked file writes out a /home/<name>/ path
 # Usage: rigor [repository-path]   (exit 1 when a check fails)
 # After changing this script run: sh depends/.local/share/rigor/proof.sh
 
@@ -54,6 +55,16 @@ if printf '%s\n' "$recipe" | grep -qE '^[^#]*xwayland\) *:;;'; then
 else
     printf "FAIL livereload-keeps-x-server: the livereload recipe does not skip xwayland\n"
     failed=1
+fi
+
+# Check 5: no tracked file names a home directory in writing. $HOME, ~ and
+# %h are the portable forms. RIGOR.md is exempt: it describes past findings.
+hits=$(git grep -nE '/home/[a-z][a-z0-9_-]*/' -- . ':!RIGOR.md')
+if [ -n "$hits" ]; then
+    printf "FAIL home-paths:%s\n" "$hits"
+    failed=1
+else
+    printf "ok   home-paths\n"
 fi
 
 exit $failed

@@ -56,7 +56,7 @@ herbstclient spawn "$Mod-Button2" ... # Syntax may vary
 
 ## Menu Customization
 
-Modify `/home/kine/dots/compton/.config/rofi_hc_context` to add/remove operations based on your needs.
+Modify `~/dots/compton/.config/rofi_hc_context` to add/remove operations based on your needs.
 
 ## Polybar Integration
 

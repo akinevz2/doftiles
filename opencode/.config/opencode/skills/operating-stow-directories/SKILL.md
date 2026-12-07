@@ -9,7 +9,7 @@ This skill provides instructions for working with the Stow-based dotfiles reposi
 
 ## Repository Location
 
-The dotfiles repository is at `/home/kine/dots`. This is the **source of truth** for all configuration files.
+The dotfiles repository is at `~/dots`. This is the **source of truth** for all configuration files.
 
 ## File Resolution Rule
 

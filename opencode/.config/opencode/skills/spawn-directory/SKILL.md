@@ -83,6 +83,6 @@ only (the one the user acts on first); earlier windows stay urgent:
 - The tool spawns through `herbstclient spawn` (WM-managed, detached);
   nothing lingers after the user closes the shell.
 
-Base directory for this skill: /home/kine/.config/opencode/skills/spawn-directory
+Base directory for this skill: ~/.config/opencode/skills/spawn-directory
 Relative paths in the skill (e.g. scripts/, reference/) are relative to this base
 directory.
