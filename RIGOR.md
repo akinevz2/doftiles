@@ -181,3 +181,11 @@
       rarebox and vision hosts in the opencode config, the poolside package.
       Found on the way: shell/.local/share/applications/start-herbst.desktop
       starts start-herbst.sh, which is not in the repository.
+- 2026-12-07: personal items moved off main. poolside is on kine only (b65ce012),
+      the rarebox provider likewise (fa5362b3); guards 6 `personal-packages`
+      and 7 `git-identity-untracked` hold it (1ec20e19; proof: 22 assertions).
+      The git identity file was already untracked and ignored on every branch.
+      kine carries them again in one commit on top of main (2077770b), so the
+      guard on kine fails `personal-packages` by design: it describes main.
+      Work flows main -> kine only. Still personal on main: the mail identity
+      (himalaya, mutt, oama) - needs templates filled by make configure.
