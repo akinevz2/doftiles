@@ -175,3 +175,9 @@
       the opencode config, the poolside package.
 - ~/development tracks `system` as a stale submodule pointer; it now shows
       as modified because the worktree lives there. Not changed here.
+- 2026-12-07: no tracked file names a home directory in writing any more
+      (815af906); guard 5 `home-paths` holds it (eb38cdef). Still personal on
+      main: the mail accounts and GPG key, the git name and email, the
+      rarebox and vision hosts in the opencode config, the poolside package.
+      Found on the way: shell/.local/share/applications/start-herbst.desktop
+      starts start-herbst.sh, which is not in the repository.
