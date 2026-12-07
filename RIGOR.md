@@ -149,3 +149,14 @@
       carry /home/kine; the fix sits on ux-fresh-deployer.
 - Written by a local GLM session under an exact brief, interrupted before
       its commit; the script was reviewed and committed by the main agent.
+- guard: script | readme-make-targets | fails when a make command named in
+      README.md (at the start of a line, or in backticks) is not a Makefile
+      target; targets defined together on one line count. Proven: an unknown
+      target fails and is named; `make stow` (defined as "all stow wm
+      restow:") passes.
+- guard: script | livereload-keeps-x-server | fails when the livereload recipe
+      no longer skips xwayland before its per-unit reload loop (U1). Proven: a
+      copy of the recipe without the skip fails; the real recipe passes.
+- The proof for all four checks ships as depends/.local/share/rigor/proof.sh
+      (15 assertions, failing and passing samples in a throwaway repository).
+- `make rigor` today: 3 pass, unit-home-paths fails on purpose (see above).

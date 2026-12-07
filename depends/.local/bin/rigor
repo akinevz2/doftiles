@@ -1,5 +1,11 @@
 #!/bin/sh
 # rigor: checks for dangerous patterns in dotfiles
+# 1 tracked-credentials        no credentials.json is tracked
+# 2 unit-home-paths            no *.service holds a written-out /home/<name>/
+# 3 readme-make-targets        every make command named in README.md is a target
+# 4 livereload-keeps-x-server  the livereload recipe skips xwayland
+# Usage: rigor [repository-path]   (exit 1 when a check fails)
+# After changing this script run: sh depends/.local/share/rigor/proof.sh
 
 REPO="${1:-$(cd "$(dirname "$0")/../../.." && pwd)}"
 cd "$REPO" || exit 2
@@ -21,6 +27,33 @@ if [ -n "$hits" ]; then
     failed=1
 else
     printf "ok   unit-home-paths\n"
+fi
+
+# Check 3: every make command the README names is a Makefile target. A
+# target line may define several targets at once ("all stow wm restow:").
+targets=$({ grep -oE '^ *make [a-z][a-z0-9_-]*' README.md
+            grep -oE '`make [a-z][a-z0-9_-]*' README.md; } | sed -E 's/.*make //' | sort -u)
+defined=$(grep -E '^[A-Za-z][A-Za-z0-9 _-]*:' Makefile | cut -d: -f1 | tr ' ' '\n' | sort -u)
+missing=""
+for t in $targets; do
+    printf '%s\n' "$defined" | grep -qx -- "$t" || missing="$missing $t"
+done
+if [ -n "$missing" ]; then
+    printf "FAIL readme-make-targets:%s\n" "$missing"
+    failed=1
+else
+    printf "ok   readme-make-targets\n"
+fi
+
+# Check 4: the livereload recipe never restarts the X server. xwayland has
+# no reload command, so try-reload-or-restart would restart it and stop
+# every unit bound to it; the recipe must skip it as it skips check-x-server.
+recipe=$(sed -n '/^livereload:/,/^[a-z][a-z0-9_-]*:/p' Makefile)
+if printf '%s\n' "$recipe" | grep -qE '^[^#]*xwayland\) *:;;'; then
+    printf "ok   livereload-keeps-x-server\n"
+else
+    printf "FAIL livereload-keeps-x-server: the livereload recipe does not skip xwayland\n"
+    failed=1
 fi
 
 exit $failed
