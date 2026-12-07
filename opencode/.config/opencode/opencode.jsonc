@@ -221,6 +221,29 @@
           "tool_call": true
         }
       }
+    },
+    "vision": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "WS-VISION",
+      "options": {
+        "baseURL": "http://ws-vision:11434/v1",
+        "apiKey": "{env:VISION_API_KEY}"
+      },
+      "models": {
+        "unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF": {
+          "name": "Nemotron 3.5 Bolt E4B (Vision)",
+          "limit": {
+            "context": 131072,
+            "output": 8192
+          },
+          "modalities": {
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "reasoning": true,
+          "tool_call": true
+        }
+      }
     }
   }
 }
