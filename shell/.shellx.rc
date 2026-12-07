@@ -43,10 +43,11 @@ if [ -f "$HOME/.my-credentials" ]; then
     unset _cred_name _cred_email
 fi
 
-# ─── machine-local secrets (transient, gitignored in shell/.cache/) ─────────
-# Any *.env here is sourced into new shells; per-machine credentials (tokens)
-# live outside version control forever.
-for _secrets_file in "$HOME"/dots/shell/.cache/*.env; do
+# ─── machine-local secrets (never tracked) ──────────────────────────────────
+# Any *.env in the deployed exports.d directory (the env.d package and any
+# package's own fragment) or in the older shell/.cache is sourced into new
+# shells; per-machine credentials (tokens) live outside version control.
+for _secrets_file in "$HOME"/.local/share/exports.d/*.env "$HOME"/dots/shell/.cache/*.env; do
     [ -f "$_secrets_file" ] && . "$_secrets_file"
 done
 unset _secrets_file
