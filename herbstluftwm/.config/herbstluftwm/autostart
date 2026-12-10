@@ -254,13 +254,14 @@ keyreg $Mod-z spawn ~/.local/bin/hc_time-toggle
 # all-but-focused windows switcher (polyframes windows, exit status
 # propagated — non-zero on cancel), exactly one -> revealed directly,
 # more -> the hidden-windows menu.
-# REPLACED by `herbctl find`: the global window selector is a superset
-# of the minimized picker — every window with its tag and
-# minimized/floating markers, scroll-preview jumps between them, and
-# selecting a minimized one jumptos it (jumpto un-minimizes). The
-# hidden picker stays reachable for the other callers (the empty-frame
-# hand-off, the clickmap A1).
-keyreg $Mod-g               spawn ~/.local/bin/herbctl find
+# REPLACED by `herbctl open find`: the completion palette PRE-FILLED
+# with the line "herbctl find" — submitting the bare line launches the
+# window switcher; typing a tag after find and submitting focuses the
+# tag (the find machine's `use <needle>` shortcut fires first); the
+# palette's other presses (Shift-Return help, Tab descend) apply as
+# everywhere on $Mod-c. The hidden picker stays reachable for the
+# other callers (the empty-frame hand-off, the clickmap A1).
+keyreg $Mod-g               spawn ~/.local/bin/herbctl open find
 
 # tile helper: (re)tiles the focused frame's clients (the migrated
 # polyframes tile — the verb lives in herbctl now)
