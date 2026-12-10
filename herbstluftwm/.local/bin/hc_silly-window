@@ -68,10 +68,11 @@ kill_stack() {
 
 [ "${1:-}" = "--kill" ] && kill_stack
 
-if [ -f "$PIDS" ]; then
-    echo "hc_silly-window: already running (pids $(tr '\n' ' ' < "$PIDS"))"
-    echo "  tear down with: hc_silly-window --kill"
-    exit 0
+# a stale half-stack (the start died on SIGKILL — traps do not run on
+# SIGKILL): restore the saved bindings, then clear the state
+if [ -f "$PIDS" ] || [ -f "$KEYS_BAK" ]; then
+    echo "hc_silly-window: stale state found — restoring first"
+    "$0" --kill
 fi
 
 for bin in Xvfb dwm x11vnc vncviewer sxhkd xdotool jq; do
@@ -89,8 +90,14 @@ if [ -z "$GEO_JSON" ]; then
     echo "hc_silly-window: no focused frame geometry — focus a frame first" >&2
     exit 1
 fi
-W=$(jq -r '.attributes.content_geometry.width' <<<"$GEO_JSON")
-H=$(jq -r '.attributes.content_geometry.height' <<<"$GEO_JSON")
+W=$(jq -r '.width // empty' <<<"$GEO_JSON")
+H=$(jq -r '.height // empty' <<<"$GEO_JSON")
+if [ -z "$W" ] || [ -z "$H" ]; then
+    echo "hc_silly-window: the frame geometry did not parse ($GEO_JSON)" >&2
+    rm -f "$KEYS_BAK"
+    herbstclient unlock 2>/dev/null
+    exit 1
+fi
 echo "hc_silly-window: the focused frame dictates ${W}x${H}"
 
 # ── lock the real WM and unbind EVERY key ───────────────────────────
