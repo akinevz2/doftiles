@@ -13,12 +13,12 @@ Usage: hc_collapse
 Options:
   -h, --help  show this help and exit
 
-Delegates to `herbctl close tag -e` (the verb's semantics:
-clients of an emptied tag move to the first other tag; only
-truly empty tags are freed).
+Delegates to `herbctl remove --unused` (the rename of the retired
+`tag --free --empty`; the verb's semantics: clients of an emptied
+tag move to the first other tag; only truly empty tags are freed).
 EOF
         exit 0
         ;;
 esac
 
-exec herbctl tag --free --empty "$@"
+exec herbctl remove --unused "$@"

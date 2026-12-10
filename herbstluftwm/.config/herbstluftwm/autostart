@@ -123,6 +123,7 @@ keyreg $Mod-n           spawn dunstctl history-pop
 # mod-m: dismiss ALL
 keyreg $Mod-m           spawn dunstctl close-all
 
+keyreg $Mod-semicolon 	spawn ~/.local/bin/herbctl remove --unused
 
 keyreg $Mod-w spawn ~/.local/bin/herbctl jump forward
 # Mod-w: the PRIME jump-forward machine — leave the floating layer,
@@ -282,7 +283,9 @@ keyreg $Mod-f               spawn ~/.local/bin/herbctl focus
 # hc_unmaximize helpers, which remain on disk)
 keyreg $ModCtrl-f          spawn ~/.local/bin/herbctl zoom
 
-keyreg $ModShift-f spawn ~/.local/bin/herbctl fullscreen
+# ModShift-f: the fullscreen toggle — ATOMIC: the hlwm builtin attr
+# (herbctl fullscreen was retired with the registry port)
+keyreg $ModShift-f          attr clients.focus.fullscreen toggle
 
 # x-family final layout: Mod-x runs the register — the STEP-ASIDE
 # machine (`herbctl yank`): a single-frame tag -> use_previous
@@ -291,9 +294,10 @@ keyreg $ModShift-f spawn ~/.local/bin/herbctl fullscreen
 # with floats -> focus the float layer and UN-FLOAT the first
 # available window; from tiling without floats -> YANK (float + center
 # in root + fit to the parent frame — the pseudo-fullscreen root fill
-# is Mod-f's) or tidy the empty frame. Mod-m runs the
-# minimize machine (`herbctl minimize --focused` — the hc_minimize targeting:
-# -c/-f/--wid, empty frame -> close_or_remove). ModShift-x is the
+# is Mod-f's) or tidy the empty frame. ModCtrl-d runs the
+# minimize machine (ATOMIC: the empty-frame hidden hand-off + the
+# builtin clients.focus.minimized — see the ModCtrl-d keyreg below).
+# ModShift-x is the
 # SEND override of the same register (`herbctl yank --send`, below).
 keyreg $Mod-x               spawn ~/.local/bin/herbctl yank
 # ModShift-x: the SEND override (`herbctl yank --send`): the focused
@@ -304,11 +308,14 @@ keyreg $Mod-x               spawn ~/.local/bin/herbctl yank
 # into view) hands off to `herbctl open` prefilled to `herbctl tag `
 # (the create-a-tag palette).
 keyreg $ModShift-x          spawn ~/.local/bin/herbctl yank --send
-# ModCtrl-d: the minimize machine (bare `herbctl minimize`): minimize
-# the focused client; an EMPTY focused frame hands off to the mod-g
-# picker (the hidden machine). The close_or_remove-on-empty-frame
-# targeting stays on `minimize --focused` (the hc_minimize idiom).
-keyreg $ModCtrl-d           spawn ~/.local/bin/herbctl minimize
+# ModCtrl-d: the minimize machine — ATOMIC (see the keyreg below):
+# empty focused frame -> the mod-g picker; else clients.focus.minimized.
+# The close_or_remove-on-empty-frame targeting was the retired
+# `minimize --focused` (the hc_minimize idiom).
+# ModCtrl-d: the minimize machine — ATOMIC: an empty focused frame
+# hands off to the mod-g picker (herbctl hidden); otherwise the hlwm
+# builtin sets clients.focus.minimized (herbctl minimize was retired)
+keyreg $ModCtrl-d           or , and . compare tags.focus.curframe_wcount = 0 . spawn ~/.local/bin/herbctl hidden , attr clients.focus.minimized true
 
 # ModCtrl-z: on an ALREADY-FLOATING window — pin it to the top-left
 # quadrant of the monitor (`herbctl corner`: the size BECOMES the
@@ -335,14 +342,18 @@ APPSWITCHER="rofi -modi windowcd -show windowcd -theme ${ROFITHEME}"
 export TERMINAL="${TERMINAL:-alacritty}"
 herb setenv TERMINAL "$TERMINAL"
 
-# terminal - herbctl terminal is the TERMINAL launcher; the rofi
-# WM command selector lives on $Mod-c (`herbctl open`)
-keyreg $Mod-Return          spawn ~/.local/bin/herbctl terminal
+# terminal - `herbctl new terminal` is the TERMINAL launcher (allocate
+# AND focus; `add terminal` allocates without focus); the rofi WM
+# command selector lives on $Mod-c (`herbctl open`)
+keyreg $Mod-Return          spawn ~/.local/bin/herbctl new terminal
 
 # the WM command selector (the dynamic rofi palette over the helper
 # scripts + completable herbctl verbs — the former `run` verb)
 keyreg $Mod-c               spawn ~/.local/bin/herbctl open
-keyreg $ModCtrl-Return     spawn ~/.local/bin/herbctl split launch $APPLAUNCHER
+# ModCtrl-Return: tile the launcher's window into a new frame (the
+# split-launch machine retired — `herbctl tile` allocates the frame
+# and brings the window in)
+keyreg $ModCtrl-Return     spawn ~/.local/bin/herbctl tile
 
 keyreg $ModShift-Return      spawn $APPLAUNCHER
 # shift-t opens a second frame only when the focused one already holds
