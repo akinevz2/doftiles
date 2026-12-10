@@ -7,7 +7,8 @@ startup. One file per service:
 
     aws.env        AWS_BEARER_TOKEN_BEDROCK (when not written by make configure)
     vision.env     VISION_API_KEY        — models on the vision host
-    rarebox.env    RAREBOX_API_KEY       — models on the rarebox host
+    rarebox.env     RAREBOX_API_KEY       — models on the rarebox host
+    minifridge.env  MINIFRIDGE_API_KEY    — models on the minifridge host (RTX 4070)
     serper.env     SERPER_API_KEY        — the job-search MCP server
 
 The *.env files hold live keys and are NEVER tracked by git: the
