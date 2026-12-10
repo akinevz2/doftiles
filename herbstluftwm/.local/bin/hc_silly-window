@@ -39,8 +39,10 @@ DISP=${HC_SILLY_DISPLAY:-:66}
 VNC_PORT=5906
 PIDS=/tmp/hc_silly-window.pids
 KEYS_BAK=/tmp/hc_silly-window.keys.bak
+AUTH_DIR=/tmp/hc_silly-window.auth
 HOST_DISPLAY=${HC_SILLY_HOST_DISPLAY:-:1}
 SXHKDRC=${HC_SILLY_SXHKDRC:-$HOME/.config/sxhkd/sxhkdrc}
+AUTH_DIR_FILE=/tmp/hc_silly-window.authdir
 
 kill_stack() {
     if [ ! -f "$PIDS" ]; then
@@ -51,6 +53,9 @@ kill_stack() {
         kill "$pid" 2>/dev/null && echo "hc_silly-window: killed $pid"
     done < "$PIDS"
     rm -f "$PIDS"
+    # the per-session credentials do not outlive the stack
+    [ -f "$AUTH_DIR_FILE" ] && rm -rf "$(cat "$AUTH_DIR_FILE")" 2>/dev/null
+    rm -f "$AUTH_DIR_FILE"
     # the real WM's keys and lock state are restored
     if [ -f "$KEYS_BAK" ]; then
         unset DISPLAY
@@ -117,8 +122,10 @@ Xvfb "$DISP" -screen 0 "${W}x${H}x24" -nolisten tcp &
 echo $! >> "$PIDS"
 unset DISPLAY
 export DISPLAY="$DISP"
-i=0; while [ $i -lt 20 ]; do xdpyinfo >/dev/null 2>&1 && break; i=$((i + 1)); sleep 0.25; done
-xdpyinfo >/dev/null 2>&1 || { echo "hc_silly-window: Xvfb did not come up" >&2; kill_stack; }
+# each probe is BOUNDED — Xvfb's slow init (the keymap compile) made
+# an unbounded xdpyinfo hang the whole start (2026-12-10)
+i=0; while [ $i -lt 24 ]; do timeout 2 xdpyinfo >/dev/null 2>&1 && break; i=$((i + 1)); sleep 0.25; done
+timeout 3 xdpyinfo >/dev/null 2>&1 || { echo "hc_silly-window: Xvfb did not come up" >&2; kill_stack; }
 
 # ── dwm owns the framebuffer ────────────────────────────────────────
 dwm &
@@ -150,8 +157,16 @@ env DISPLAY="$DISP" XDG_CONFIG_HOME="$(dirname "$(dirname "$SXHKDRC")")" \
     "$SXHKD_SHELL" -c "$SXHKDRC" &
 echo $! >> "$PIDS"
 
-# ── serve it over VNC, localhost only ───────────────────────────────
-x11vnc -display "$DISP" -nopw -forever -shared -listen localhost -rfbport "$VNC_PORT" -noshm &
+# ── serve it over VNC: localhost AND a random per-session password ──
+# (the localhost bind is not the only protection: VncAuth with a
+# 16-char random credential generated per session, held in a 0700 dir
+# that dies with the stack)
+PASS=$(head -c 18 /dev/urandom | base64 | tr -d '/+=' | cut -c1-16)
+mkdir -p "$AUTH_DIR" && chmod 700 "$AUTH_DIR"
+x11vnc -storepasswd "$PASS" "$AUTH_DIR/vnc.pass" >/dev/null 2>&1
+chmod 600 "$AUTH_DIR/vnc.pass"
+printf '%s' "$AUTH_DIR" > "$AUTH_DIR_FILE"
+x11vnc -display "$DISP" -forever -shared -localhost -rfbauth "$AUTH_DIR/vnc.pass" -rfbport "$VNC_PORT" -noshm &
 echo $! >> "$PIDS"
 i=0; while [ $i -lt 20 ]; do
     (exec 3<>/dev/tcp/localhost/"$VNC_PORT") 2>/dev/null && { exec 3>&- 3<&-; break; }
@@ -161,7 +176,10 @@ done
 # ── the viewer ON THE REAL DISPLAY — the hlwm-managed frame ────────
 unset DISPLAY
 export DISPLAY="$HOST_DISPLAY"
-vncviewer -PrivRemote True localhost::$VNC_PORT &
+# TigerVNC syntax (the RealVNC-style -PrivRemote made the viewer
+# print its usage and die — 2026-12-10); None security, localhost only
+vncviewer -SecurityTypes VncAuth -PasswordFile "$AUTH_DIR/vnc.pass" \
+    -AlertOnFatalError=0 localhost:$VNC_PORT &
 echo $! >> "$PIDS"
 
 # ── the INIT CLIENT: dwm launches its nested $TERMINAL; the terminal
