@@ -1,20 +1,27 @@
 # xvfb — package dependency Makefile (the dots/<pkg>/.local/share/<pkg>
-# pattern). This package owns the virtual framebuffer: the stowed user
-# unit (xvfb.service, Xvfb on :0) and the xvfb package (the Xvfb
-# binary). It is the headless display provider the nested stack hangs
-# off; deployable independently — x11vnc and novnc are their own
-# packages that merely attach to what this provides.
+# pattern). PRUNED to a FUNCTIONAL dependency (2026-12-10): the walk
+# installs the Xvfb BINARY and nothing else — no unit enable, no
+# service machinery. The headless provider (xvfb.service on :0) is a
+# DELIBERATE service-level operation (make services-headless), never a
+# walk side effect: enabling it in the walk conflicts with the
+# check-x-server alias and shadows the real display (the 2026-12-01
+# outage class). hc_silly-window spawns its own Xvfb directly and
+# needs the binary only.
 
-UNIT   := xvfb.service
-BIN    := xvfb
+BIN := xvfb
 ONDEPLOY ?= $(HOME)/.local/bin/on-deploy
 
 install:
 	@$(ONDEPLOY) pkg install $(BIN)
-	@if [ ! -f $$HOME/.config/systemd/user/$(UNIT) ]; then \
-		echo "xvfb: user unit missing — stow the xvfb package"; exit 1; fi
-	@systemctl --user daemon-reload; \
-	systemctl --user enable --now $(UNIT) && echo "xvfb: $(UNIT) enabled (Xvfb :0)"
+	@command -v Xvfb >/dev/null 2>&1 \
+		&& echo "xvfb: Xvfb present (functional dependency — no service touched)" \
+		|| { echo "xvfb: Xvfb missing after the install" >&2; exit 1; }
+
+# ── MANUAL headless-provider operations (never run by the walk) ─────
+# The stowed xvfb.service is the :0 headless display the nested
+# x11vnc/novnc stack attaches to; enable exactly ONE display provider.
+
+UNIT := xvfb.service
 
 start:
 	@systemctl --user start $(UNIT)
