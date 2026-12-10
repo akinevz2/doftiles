@@ -53,6 +53,9 @@ kill_stack() {
         kill "$pid" 2>/dev/null && echo "hc_silly-window: killed $pid"
     done < "$PIDS"
     rm -f "$PIDS"
+    unset DISPLAY
+    export DISPLAY="$HOST_DISPLAY"
+    herbstclient rule del hc_silly 2>/dev/null
     # the per-session credentials do not outlive the stack
     [ -f "$AUTH_DIR_FILE" ] && rm -rf "$(cat "$AUTH_DIR_FILE")" 2>/dev/null
     rm -f "$AUTH_DIR_FILE"
@@ -178,8 +181,42 @@ unset DISPLAY
 export DISPLAY="$HOST_DISPLAY"
 # TigerVNC syntax (the RealVNC-style -PrivRemote made the viewer
 # print its usage and die — 2026-12-10); None security, localhost only
+# the RESISTANCE: the viewer is tiled and stays tiled — a manage-time
+# rule (floating/fullscreen/pseudotile off) plus the 1 Hz enforcement
+# loop below (which also refuses minimize). Resize is frame-level and
+# stays free; focus is NEVER forced (not aggressive).
+herbstclient rule add label=hc_silly class="TigerVNC Viewer" \
+    floating=off fullscreen=off pseudotile=off 2>/dev/null
 vncviewer -SecurityTypes VncAuth -PasswordFile "$AUTH_DIR/vnc.pass" \
     -AlertOnFatalError=0 localhost:$VNC_PORT &
+echo $! >> "$PIDS"
+# the lock DEFERS every view update — the viewer client would be
+# managed but never rendered (it never shows on screen). The lock has
+# done its job (the stack spawned without interference); the keystroke
+# isolation continues via the unbound keybinds.
+herbstclient unlock 2>/dev/null
+
+# the enforcement loop: refuse float/minimize/fullscreen/pseudotile on
+# the viewer (1 Hz, attribute-level — resize and focus untouched)
+(
+    unset DISPLAY
+    export DISPLAY="$HOST_DISPLAY"
+    WID=""
+    while [ -f "$PIDS" ]; do
+        if [ -z "$WID" ]; then
+            for c in $(herbstclient list_clients 2>/dev/null); do
+                cl=$(herbstclient attr "clients.$c.class" 2>/dev/null)
+                if [ "$cl" = "TigerVNC Viewer" ]; then WID=$c; break; fi
+            done
+        else
+            herbstclient set_attr "clients.$WID.floating" false 2>/dev/null
+            herbstclient set_attr "clients.$WID.fullscreen" false 2>/dev/null
+            herbstclient set_attr "clients.$WID.pseudotile" false 2>/dev/null
+            herbstclient set_attr "clients.$WID.minimized" false 2>/dev/null
+        fi
+        sleep 1
+    done
+) &
 echo $! >> "$PIDS"
 
 # ── the INIT CLIENT: dwm launches its nested $TERMINAL; the terminal
@@ -199,7 +236,7 @@ unset DISPLAY
 export DISPLAY="$HOST_DISPLAY"
 
 echo "hc_silly-window: dwm on $DISP (${W}x${H}), vnc localhost:$VNC_PORT"
-echo "  the real WM is LOCKED with all keybinds unbound —"
+echo "  the real WM's keybinds are unbound for the session —"
 echo "  closing the nested terminal (or --kill) restores everything"
 wait "$INIT_PID"
 echo "hc_silly-window: the init client exited — tearing down"
