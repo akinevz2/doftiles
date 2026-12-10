@@ -1,7 +1,8 @@
-herbstluftwm herbstclient polyframes polybar rofi hsetroot xset dunst notify-send jq rg fzf gh qutebrowser batcat btop mutt pcmanfm gdebi paplay seahorse dclock xarchiver xclip glxinfo pavucontrol celluloid polkit-agent Xwayland kitty mpv
-# the hc_silly-window sandbox: a dwm instance inside an hlwm frame
-# (Xvfb framebuffer sized by the focused frame + dwm + x11vnc + the
-# viewer window; sxhkd + xdotool configure dwm's binds dynamically)
-dwm xvfb x11vnc tigervnc-viewer sxhkd xdotool
-wsl-systemd
+herbstluftwm herbstclient polyframes polybar rofi hsetroot xset dunst notify-send jq rg fzf gh qutebrowser batcat btop mutt pcmanfm gdebi paplay seahorse dclock xarchiver xclip glxinfo pavucontrol celluloid polkit-agent Xwayland kitty mpv Xvfb vncviewer dwm x11vnc sxhkd xdotool
+# the hc_silly-window sandbox: a dwm instance inside an hlwm frame —
+# Xvfb sized by the focused frame, dwm, x11vnc, the viewer window,
+# and the sxhkd/xdotool dynamic-bind layer (no dwm recompilation)
+# NOTE: the entries are BINARY names (the walk verifies binaries and
+# the ubuntu.deploy case-map resolves the package: Xvfb -> xvfb,
+# vncviewer -> tigervnc-viewer)
 ubuntu

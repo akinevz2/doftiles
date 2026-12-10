@@ -1,0 +1,181 @@
+#!/bin/bash
+# hc_silly-window — a dwm instance INSIDE a herbstluftwm frame.
+#
+# The sandbox that cannot collide: dwm runs on its own PRIVATE display
+# (an Xvfb framebuffer sized to the hlwm frame it will occupy), serves
+# it over VNC, and a vncviewer window on the REAL display shows it —
+# an ordinary X client the real WM tiles. dwm never touches the real
+# WM's selection; the real WM never sees a second herbstluftwm.
+# (The 2026-12-10 lesson: a second hlwm instance plus a global pkill
+# killed the live session — this helper exists so the sandbox WM can
+# never do that again.)
+#
+#   hc_silly-window          start the stack (idempotent)
+#   hc_silly-window --kill   tear down + RESTORE the real WM's
+#                            keybinds and lock state (by recorded PID
+#                            and saved bindings — never a pkill)
+#
+# The frame dictates the size: the FOCUSED frame's content_geometry is
+# read BEFORE Xvfb starts, and the framebuffer is that exact size —
+# hlwm gives the viewer client exactly that, so the dwm desktop is 1:1
+# inside the frame.
+#
+# While the stack is up the real WM is LOCKED and every keybind is
+# UNBOUND (the keystrokes belong to dwm); the bindings are saved and
+# replayed on teardown, then the lock released.
+#
+# dwm's own keybinds reach it through the VNC chain (viewer grabs ->
+# x11vnc injects). CUSTOM binds are configured DYNAMICALLY with sxhkd
+# (no dwm recompilation): sxhkd runs on the sandbox display with
+# HC_SILLY_SXHKDRC (default: ~/.config/sxhkd/sxhkdrc), and its actions
+# run there too — spawn xterms on the sandbox, or drive dwm with
+# synthetic keys via xdotool.
+#
+# Requires: Xvfb, dwm, x11vnc, vncviewer, sxhkd, xdotool (the
+# wm.depends walk installs them; sudo may ask).
+set -u
+
+DISP=${HC_SILLY_DISPLAY:-:66}
+VNC_PORT=5906
+PIDS=/tmp/hc_silly-window.pids
+KEYS_BAK=/tmp/hc_silly-window.keys.bak
+HOST_DISPLAY=${HC_SILLY_HOST_DISPLAY:-:1}
+SXHKDRC=${HC_SILLY_SXHKDRC:-$HOME/.config/sxhkd/sxhkdrc}
+
+kill_stack() {
+    if [ ! -f "$PIDS" ]; then
+        echo "hc_silly-window: no stack recorded ($PIDS missing)"
+        exit 0
+    fi
+    while read -r pid; do
+        kill "$pid" 2>/dev/null && echo "hc_silly-window: killed $pid"
+    done < "$PIDS"
+    rm -f "$PIDS"
+    # the real WM's keys and lock state are restored
+    if [ -f "$KEYS_BAK" ]; then
+        unset DISPLAY
+        export DISPLAY="$HOST_DISPLAY"
+        while IFS= read -r line; do
+            [ -n "$line" ] && eval "herbstclient keybind $line" 2>/dev/null
+        done < "$KEYS_BAK"
+        herbstclient unlock 2>/dev/null
+        rm -f "$KEYS_BAK"
+        echo "hc_silly-window: real-WM keybinds restored, lock released"
+    fi
+    echo "hc_silly-window: stack down"
+    exit 0
+}
+
+[ "${1:-}" = "--kill" ] && kill_stack
+
+if [ -f "$PIDS" ]; then
+    echo "hc_silly-window: already running (pids $(tr '\n' ' ' < "$PIDS"))"
+    echo "  tear down with: hc_silly-window --kill"
+    exit 0
+fi
+
+for bin in Xvfb dwm x11vnc vncviewer sxhkd xdotool jq; do
+    if ! command -v "$bin" >/dev/null 2>&1; then
+        echo "hc_silly-window: $bin is missing — install the wm.depends walk (make packages; sudo may ask)" >&2
+        exit 1
+    fi
+done
+
+# ── the frame dictates the size ─────────────────────────────────────
+unset DISPLAY
+export DISPLAY="$HOST_DISPLAY"
+GEO_JSON=$(herbstutil attr tags.focus.tiling.focused_frame. 2>/dev/null | jq -r '.attributes.content_geometry // empty')
+if [ -z "$GEO_JSON" ]; then
+    echo "hc_silly-window: no focused frame geometry — focus a frame first" >&2
+    exit 1
+fi
+W=$(jq -r '.attributes.content_geometry.width' <<<"$GEO_JSON")
+H=$(jq -r '.attributes.content_geometry.height' <<<"$GEO_JSON")
+echo "hc_silly-window: the focused frame dictates ${W}x${H}"
+
+# ── lock the real WM and unbind EVERY key ───────────────────────────
+herbstclient list_keybinds 2>/dev/null > "$KEYS_BAK"
+herbstclient keyunbind --all 2>/dev/null
+herbstclient lock 2>/dev/null
+
+: > "$PIDS"
+cleanup() {
+    echo "hc_silly-window: aborted — restoring" >&2
+    "$0" --kill
+}
+trap cleanup EXIT INT TERM
+
+# ── the framebuffer, sized by the frame ─────────────────────────────
+Xvfb "$DISP" -screen 0 "${W}x${H}x24" -nolisten tcp &
+echo $! >> "$PIDS"
+unset DISPLAY
+export DISPLAY="$DISP"
+i=0; while [ $i -lt 20 ]; do xdpyinfo >/dev/null 2>&1 && break; i=$((i + 1)); sleep 0.25; done
+xdpyinfo >/dev/null 2>&1 || { echo "hc_silly-window: Xvfb did not come up" >&2; kill_stack; }
+
+# ── dwm owns the framebuffer ────────────────────────────────────────
+dwm &
+echo $! >> "$PIDS"
+sleep 0.5
+xsetroot -name "hc_silly-window · dwm sandbox"
+
+# ── sxhkd: the DYNAMIC keybind layer (no dwm recompilation) ─────────
+if [ ! -f "$SXHKDRC" ]; then
+    mkdir -p "$(dirname "$SXHKDRC")"
+    cat > "$SXHKDRC" <<'EOF'
+# hc_silly-window's dwm-sandbox binds — sxhkd runs ON the sandbox
+# display; actions run there too. dwm's own compiled binds keep
+# working through the VNC chain; these are the dynamic additions.
+# spawn a terminal on the sandbox
+alt + Return
+    xterm -title sandbox-sh
+# drive dwm with synthetic keys (xdotool; dwm reads Super+j/k/…)
+alt + {h,l}
+    xdotool key super+{h,l}
+# the tag switcher needs a dwm rebuild otherwise — alt+number jumps
+alt + {_,shift +}{1-9}
+    xdotool key super+{_,shift +}{1-9}
+EOF
+    echo "hc_silly-window: wrote a starter $SXHKDRC"
+fi
+SXHKD_SHELL=$(command -v sxhkd || echo sxhkd)
+env DISPLAY="$DISP" XDG_CONFIG_HOME="$(dirname "$(dirname "$SXHKDRC")")" \
+    "$SXHKD_SHELL" -c "$SXHKDRC" &
+echo $! >> "$PIDS"
+
+# ── serve it over VNC, localhost only ───────────────────────────────
+x11vnc -display "$DISP" -nopw -forever -shared -listen localhost -rfbport "$VNC_PORT" -noshm &
+echo $! >> "$PIDS"
+i=0; while [ $i -lt 20 ]; do
+    (exec 3<>/dev/tcp/localhost/"$VNC_PORT") 2>/dev/null && { exec 3>&- 3<&-; break; }
+    i=$((i + 1)); sleep 0.25
+done
+
+# ── the viewer ON THE REAL DISPLAY — the hlwm-managed frame ────────
+unset DISPLAY
+export DISPLAY="$HOST_DISPLAY"
+vncviewer -PrivRemote True localhost::$VNC_PORT &
+echo $! >> "$PIDS"
+
+# ── the INIT CLIENT: dwm launches its nested $TERMINAL; the terminal
+#    terminating ends the nested WM, the nested display, and restores
+#    the real WM's keybinds + unlock (the natural exit path — --kill
+#    stays as the forced one)
+unset DISPLAY
+export DISPLAY="$DISP"
+INIT_TITLE="hc_silly-init"
+case "${TERMINAL:-xterm}" in
+    *alacritty*) "$TERMINAL" -t "$INIT_TITLE" -e bash -i & ;;
+    *)           "$TERMINAL" -title "$INIT_TITLE" -e bash -i & ;;
+esac
+INIT_PID=$!
+echo $INIT_PID >> "$PIDS"
+unset DISPLAY
+export DISPLAY="$HOST_DISPLAY"
+
+echo "hc_silly-window: dwm on $DISP (${W}x${H}), vnc localhost:$VNC_PORT"
+echo "  the real WM is LOCKED with all keybinds unbound —"
+echo "  closing the nested terminal (or --kill) restores everything"
+wait "$INIT_PID"
+echo "hc_silly-window: the init client exited — tearing down"
+"$0" --kill

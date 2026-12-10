@@ -37,6 +37,11 @@ case "$BINARY_NAME" in
     Xwayland) BINARY_NAME="xwayland" ;;
     # policykit-1-gnome ships the agent binary (no shared substring)
     polkit-gnome-authentication-agent-1) BINARY_NAME="policykit-1-gnome" ;;
+    # the hc_silly-window sandbox stack (2026-12-10): the search
+    # heuristic's first hits are wrong for both (python test packages
+    # for Xvfb, gvncviewer for vncviewer)
+    Xvfb) BINARY_NAME="xvfb" ;;
+    vncviewer) BINARY_NAME="tigervnc-viewer" ;;
 esac
 
 # b) Find the package that contains the binary using apt-cache
