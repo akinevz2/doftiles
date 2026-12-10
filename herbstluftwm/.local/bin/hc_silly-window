@@ -34,6 +34,10 @@
 # Requires: Xvfb, dwm, x11vnc, vncviewer, sxhkd, xdotool (the
 # wm.depends walk installs them; sudo may ask).
 set -u
+# the LOG: the palette spawns this DETACHED (no console) — the start
+# used to fail invisibly (keybinds dropped, no stack, no error).
+LOG=/tmp/hc_silly-window.log
+exec > >(tee -a "$LOG") 2>&1
 
 DISP=${HC_SILLY_DISPLAY:-:66}
 VNC_PORT=5906
@@ -111,6 +115,12 @@ echo "hc_silly-window: the focused frame dictates ${W}x${H}"
 # ── lock the real WM and unbind EVERY key ───────────────────────────
 herbstclient list_keybinds 2>/dev/null > "$KEYS_BAK"
 herbstclient keyunbind --all 2>/dev/null
+# the reload binding(s) SURVIVE the drop: reloading the WM re-runs the
+# autostart, which re-registers every keybind — the recovery path
+# (ModShift-r) works while the sandbox holds the session
+grep -i "reload" "$KEYS_BAK" | while IFS= read -r line; do
+    [ -n "$line" ] && eval "herbstclient keybind $line" 2>/dev/null
+done
 herbstclient lock 2>/dev/null
 
 : > "$PIDS"
