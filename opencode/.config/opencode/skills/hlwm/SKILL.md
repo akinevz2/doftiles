@@ -338,3 +338,32 @@ an idle shell — so never pass `--terminate` without the user's consent.
 This command is the one place a session is allowed to be wound down. It
 still never ends the session, the window manager or a service itself:
 that stays with the user (see section 0).
+
+## 10. Turn/session-end float discipline
+
+At the end of a session or turn, an agent must not strand windows on the
+floating layer. Before declaring the work done, sweep the tag's floats
+and place each one — UNLESS:
+
+- you are not sure where the window belongs on the tiling layer (leave
+  it, flag it to the user), or
+- the window has a purpose pinned to the float layer (the screencast
+  narration window, an intentionally held float session, a picker).
+
+Placement rules (learned 2026-12-11):
+
+- **`herbctl tile <winid>` — EXPLICIT wid — is the landing verb.** A
+  bare `herbctl tile` deliberately does nothing when a float is
+  focused: with a float focused, `tags.focus.curframe_wcount` reads 0
+  and the "stay put" guard short-circuits the verb (`src/lib/tile.ts`).
+  The explicit-wid call skips that guard and bring+unfloats the window
+  into the best empty leaf frame.
+- **Unfloating while the float layer is focused hands CLIENT focus to
+  the tag's NEXT float.** After tiling, verify the handover: if
+  `tags.focus.floating_focused` is still true and `clients.focus.winid`
+  is not the window you just tiled, `set_attr tags.focus.floating_focused
+  false` and `jumpto` the tiled window back. Otherwise the tracker sees
+  "drop" and the user's keystrokes land in the wrong window.
+- Never close a stray float with raw herbstclient (the orchestrate
+  contract, rule 3): close only through the herbctl guard, minimize it
+  (`herbctl vanish`), or leave it and flag it to the user.
