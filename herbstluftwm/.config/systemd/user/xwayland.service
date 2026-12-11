@@ -14,6 +14,10 @@ Before=check-x-server.service
 Type=simple
 Environment=WAYLAND_DISPLAY=wayland-0
 Environment=XDG_SESSION_TYPE=x11
+# WSLg's output is unsized until the Windows RDP client connects; starting
+# before that opens the window at the fallback size, resized afterwards
+# (the low-res launch window, 2026-12-10). Bounded, always exits 0.
+ExecStartPre=%h/.local/bin/nested-display-wait
 ExecStart=/usr/bin/Xwayland -fullscreen :1
 # the nested host display + the WSLg audio chain, for every session unit
 ExecStartPost=/bin/sh -c 'systemctl --user set-environment DISPLAY=:1 PULSE_SERVER=unix:/mnt/wslg/PulseServer'

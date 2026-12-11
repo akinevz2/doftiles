@@ -1,0 +1,39 @@
+#!/bin/bash
+# nested-display-wait — hold Xwayland back until the WSLg Weston output has
+# a real size. Runs as xwayland.service ExecStartPre, BEFORE the server starts.
+#
+# WSLg's Weston comes up with an unsized head (0x0) and only learns the
+# Windows monitor layout when the Windows RDP client (mstsc) connects —
+# ~7s after boot on WS-MINIFRIDGE. Xwayland -fullscreen started before
+# that opens at the fallback size and is resized by Weston afterwards
+# (the low-res window at every launch, 2026-12-10).
+#
+# The signal is WSLg's own weston.log (truncated per boot): a head mode
+# change with a non-zero width.
+#
+# Failure doctrine: a session at the wrong size beats no session — the
+# wait is bounded and ALWAYS exits 0; past the bound Xwayland starts as
+# before and nested-display-init / hc_detect-resolution --apply remain
+# the rescue.
+set -u
+
+LOG=/mnt/wslg/weston.log
+TRIES=${NESTED_DISPLAY_WAIT_TRIES:-60}   # x 0.5s = 30s bound
+
+# not a WSLg host: nothing to wait for
+[ -r "$LOG" ] || exit 0
+
+i=0
+while [ "$i" -lt "$TRIES" ]; do
+    if grep -q -E 'Head mode change:.* NEW width:[1-9][0-9]*,' "$LOG" 2>/dev/null; then
+        # let Weston finish enabling the sized outputs
+        sleep 1
+        echo "nested-display-wait: WSLg output sized after $((i / 2))s"
+        exit 0
+    fi
+    i=$((i + 1))
+    sleep 0.5
+done
+
+echo "nested-display-wait: WSLg output unsized after $((TRIES / 2))s — starting Xwayland at the default size" >&2
+exit 0
