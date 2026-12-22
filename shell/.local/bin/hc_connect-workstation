@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# hc_connect-workstation — connect to the Windows workstation via RDP.
+#
+# Uses xfreerdp with TLS certificate verification disabled (cert:tofu), NLA for
+# authentication, audio forwarding, and dynamic resolution adjustment.
+#
+# The NLA password prompt is a blocking input operation that happens BEFORE
+# the xfreerdp window maps, so the client cannot simply be spawned onto the
+# rdp tag. Instead:
+#   1. herbctl new terminal --on rdp spawns an xfreerdp terminal that
+#      attaches TILED on the rdp tag (urgently marked, no focus steal).
+#   2. herbctl find rdp moves the user's view/focus to the rdp tag — the
+#      password is typed with the rdp tag on display, so once authentication
+#      completes the RDP client already opens on the correct tag.
+
+set -euo pipefail
+
+# Guard against duplicates: count clients on the rdp tag (fail-soft to 0)
+client_count=$(herbstutil attr tags.by-name.rdp.client_count | jq -r '.value // 0' 2>/dev/null || echo 0)
+if [ "$client_count" -gt 0 ]; then
+    printf 'hc_connect-workstation: RDP client already running on rdp tag\n' >&2
+    herbctl find rdp
+    exit 0
+fi
+
+# Spawn the RDP session in a terminal attached to the rdp tag — the
+# herbctl shape, now that `new terminal` honors its advertised flags:
+#   --on rdp     the terminal attaches on the rdp tag (created when
+#                missing) in the background — focus=off + switchtag=off
+#                in the once-rule, focus-stealing prevented
+#   --urgent     the urgent hint marks the tag post-attach
+#   --tiling     the urgent terminal lands TILED, not floating (the
+#                session park belongs in the tag's tiling tree)
+herbctl new terminal --on rdp --urgent --tiling \
+    'xfreerdp +aero /cert:tofu /v:ws-rarebox /d:ws-rarebox /sec:nla +audio +dynamic-resolution'
+
+# Move the view and focus to the rdp tag: the password prompt is on-display
+# there, and after authentication the mapped RDP client lands on this tag.
+herbctl find rdp
