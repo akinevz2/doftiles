@@ -16,6 +16,7 @@ herbctl herbctl/.local/share/herbctl
 blitch blitch/.local/share/blitch
 herbstutil herbstutil/.local/share/herbstutil
 opencode opencode/.local/share/opencode-hlwm-orchestrator
+opencode opencode/.local/share/opencode-engage
 polyframes polyframes/.local/share/polyframes
 get get/.local/share/got-source
 polytags polytags/.local/share/polytags
