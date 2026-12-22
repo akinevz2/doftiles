@@ -101,7 +101,7 @@ verify:
 		sleep 1; \
 	done; \
 	[ "$$ok" = 1 ] || { echo "opencode-plugins: VERIFICATION FAILED — the plugins did not load" >&2; exit 1; }
-	@if opencode plugin list 2>/dev/null | grep -q "local.*/home/kine/.config/opencode/opencode-\(engage\|hlwm-orchestrator\|screencast\)"; then \
+	@if opencode plugin list 2>/dev/null | grep -qE "local.*\.config/opencode/opencode-(engage|hlwm-orchestrator|screencast)"; then \
 		echo "opencode-plugins: STALE .config copy still loading — retire it" >&2; exit 1; \
 	fi
 	@echo "opencode-plugins: verified — all three plugins load from the dots sources"

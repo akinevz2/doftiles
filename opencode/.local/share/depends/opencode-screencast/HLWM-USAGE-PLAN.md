@@ -1,6 +1,6 @@
 # HLWM Usage Migration Plan
 **Plugin**: opencode-screencast  
-**Repository**: /home/kine/dots/opencode/.local/share/depends/opencode-screencast  
+**Repository**: `opencode/.local/share/depends/opencode-screencast` (dots-relative)  
 **Purpose**: Document all herbstluftwm (HLWM) operations for migration to the `~/.local/bin/hlwm` gateway wrapper.
 
 ## Executive Summary
