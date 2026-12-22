@@ -449,7 +449,7 @@ install: install-status
 		echo "install: on-deploy binary missing — run 'make on-deploy' first" >&2; exit 1; \
 	fi
 	@set -e; \
-	reason='$(RECONFIGURE_REASON)'; \
+	reason='$(RECONFIGURE_REASON)'; walk_failed=0; \
 	if [ -n "$$reason" ]; then \
 		echo "install: configure ($$reason)"; \
 		if [ -n "$(YES)" ]; then \
@@ -467,18 +467,20 @@ install: install-status
 	else \
 		echo "install: requirement walk FAILED — wm.depends binaries remain missing" >&2; \
 		echo "  (headless: no tty for the sudo grant — re-run 'make add-packages' on a tty, or install YES=1 with credentials granted)" >&2; \
+		walk_failed=1; \
 	fi; \
 	$(TIMEOUT_CMD) $(ONDEPLOY_BIN) preserve --only "$(WM_PACKAGES)"; \
 	$(TIMEOUT_CMD) $(ONDEPLOY_BIN) packages install $(WM_PACKAGES); \
 	$(SELF) bashrc; \
-	$(SELF) status
+	$(SELF) status; \
+	[ "$$walk_failed" = 0 ] || { echo "$@: FAILED — the requirement walk left wm.depends binaries missing" >&2; exit 1; }
 
 # reinstall — the SYNCING install: pull the repo + submodules to
 # latest, rebuild on-deploy, then run the full install flow. The old
 # `make install` behaviour with its implicit sync.
 reinstall: on-deploy install-status
 	@set -e; \
-	reason='$(RECONFIGURE_REASON)'; \
+	reason='$(RECONFIGURE_REASON)'; walk_failed=0; \
 	if [ -n "$$reason" ]; then \
 		echo "reinstall: configure ($$reason)"; \
 		if [ -n "$(YES)" ]; then \
@@ -496,11 +498,13 @@ reinstall: on-deploy install-status
 	else \
 		echo "reinstall: requirement walk FAILED — wm.depends binaries remain missing" >&2; \
 		echo "  (headless: no tty for the sudo grant — re-run 'make add-packages' on a tty, or install YES=1 with credentials granted)" >&2; \
+		walk_failed=1; \
 	fi; \
 	$(TIMEOUT_CMD) $(ONDEPLOY_BIN) preserve --only "$(WM_PACKAGES)"; \
 	$(TIMEOUT_CMD) $(ONDEPLOY_BIN) packages install $(WM_PACKAGES); \
 	$(SELF) bashrc; \
-	$(SELF) status
+	$(SELF) status; \
+	[ "$$walk_failed" = 0 ] || { echo "$@: FAILED — the requirement walk left wm.depends binaries missing" >&2; exit 1; }
 
 # ── stowing ───────────────────────────────────────────────────────────
 # stow / all / wm — OFFLINE restow: stow the stow.depends packages
@@ -538,15 +542,21 @@ bashrc:
 # binary into the package's .local/bin.
 # The per-package router-Makefiles (.local/share/depends/<pkg>/Makefile)
 # own the concrete steps (deps-install, compile, rename-artifact, link);
-# this target just walks them — on-deploy's own build lives in the
-# on-deploy target (the bootstrap). OFFLINE-SAFE: NO pull here — update
-# is an explicit flow (`make update install`); stow/restow work with
-# whatever is on disk (the freshness guards compile local changes).
+# on-deploy's own build lives in the on-deploy target (the bootstrap).
+# OFFLINE-SAFE: NO pull here, and NO on-deploy prerequisite — that target
+# syncs its submodule and recompiles the binary; this walk needs only the
+# installed binary (guarded below) and the adapters. update is an
+# explicit flow (`make update install`); stow/restow work with whatever
+# is on disk (the freshness guards compile local changes).
 # SCOPE: stow.depends is the deployment manifest — every package listed
 # there that owns an adapter Makefile with a build: target is walked.
 # The old system.depends-only scope missed non-submodule packages
 # (himalaya, oama) whose adapters fetch prebuilt binaries.
-build: on-deploy
+build:
+	@if [ ! -x "$(ONDEPLOY_BIN)" ]; then \
+		echo "build: on-deploy binary missing — run 'make on-deploy' first (the adapters' link step runs it)" >&2; \
+		exit 1; \
+	fi
 	@for pkg in $(WM_PACKAGES); do \
 		mf="$$pkg/.local/share/depends/$$pkg/Makefile"; \
 		[ -f "$$mf" ] || continue; \
@@ -653,19 +663,38 @@ sources-%:
 	echo "sources-$$pkg: $$dir"; \
 	cd "$$dir" && herbctl new terminal
 
-# unstow / clean — remove the links (the user's real files stay)
-unstow clean: on-deploy
-	@$(TIMEOUT_CMD) $(ONDEPLOY_BIN) unstow --only "$(WM_PACKAGES)"
+# unstow / clean — remove the links (the user's real files stay). No
+# on-deploy REBUILD: dropping links needs the installed binary only.
+unstow clean:
+	@if [ ! -x "$(ONDEPLOY_RUN)" ]; then \
+		echo "$@: on-deploy binary missing — run 'make on-deploy' first" >&2; \
+		exit 1; \
+	fi
+	@$(TIMEOUT_CMD) $(ONDEPLOY_RUN) unstow --only "$(WM_PACKAGES)"
 
 # ── services (the services.depends manifest, driven by on-deploy) ────────
-services-check: on-deploy
-	@$(TIMEOUT_CMD) $(ONDEPLOY_BIN) services check
+# No on-deploy REBUILD on these paths: a unit action needs the installed
+# binary only (the rebuild syncs a submodule and recompiles).
+services-check:
+	@if [ ! -x "$(ONDEPLOY_RUN)" ]; then \
+		echo "$@: on-deploy binary missing — run 'make on-deploy' first" >&2; \
+		exit 1; \
+	fi
+	@$(TIMEOUT_CMD) $(ONDEPLOY_RUN) services check
 
-services-start: on-deploy
-	@$(TIMEOUT_CMD) $(ONDEPLOY_BIN) services start
+services-start:
+	@if [ ! -x "$(ONDEPLOY_RUN)" ]; then \
+		echo "$@: on-deploy binary missing — run 'make on-deploy' first" >&2; \
+		exit 1; \
+	fi
+	@$(TIMEOUT_CMD) $(ONDEPLOY_RUN) services start
 
-services-stop: on-deploy
-	@$(TIMEOUT_CMD) $(ONDEPLOY_BIN) services stop
+services-stop:
+	@if [ ! -x "$(ONDEPLOY_RUN)" ]; then \
+		echo "$@: on-deploy binary missing — run 'make on-deploy' first" >&2; \
+		exit 1; \
+	fi
+	@$(TIMEOUT_CMD) $(ONDEPLOY_RUN) services stop
 
 # services-headless — the nested-X stack (xvfb + x11vnc + novnc) on
 # DEMAND. Deliberately NOT in services.depends: the mainline profile is
