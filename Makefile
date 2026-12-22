@@ -121,6 +121,7 @@ DEPS_MAKEFILE = -C $(CURDIR)/$(1) --no-print-directory -f \
 .DEFAULT_GOAL := help
 
 .PHONY: depends bootstrap force-upgrade configure livereload \
+	sudo rigor commit \
 	depends-% sources-% \
 	on-deploy \
 	install reinstall all stow wm bashrc \
