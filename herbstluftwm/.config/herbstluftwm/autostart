@@ -125,8 +125,8 @@ keyreg $Mod-comma       spawn dunstctl close
 # mod-m: dismiss ALL
 keyreg $Mod-m           spawn dunstctl close-all
 
-# mod-c: hide/unhide the focused window (minimize toggle)
-keyreg $Mod-c           spawn ~/.local/bin/herbctl hidden
+# mod-c: the WM command selector (the dynamic rofi palette)
+keyreg $Mod-c           spawn ~/.local/bin/herbctl open
 
 # hlwmi operator gate (v0.2.1 — the suspension daemon):
 # mod-p: suspend (the pause key)
@@ -273,20 +273,13 @@ keyreg $Mod-q spawn ~/.local/bin/herbctl vanish --force
 # Mod-z: the glance-clock toggle (dclock, floating layer, bottom-right)
 keyreg $Mod-z spawn ~/.local/bin/hc_time-toggle
 
-# peek floats; when the floating layer is empty (or every float is
-# hidden), offer the hidden windows via rofi. The picker (migrated from
-# polyframes hidden) branches on the hidden count: none -> the
-# all-but-focused windows switcher (polyframes windows, exit status
-# propagated — non-zero on cancel), exactly one -> revealed directly,
-# more -> the hidden-windows menu.
-# REPLACED by `herbctl open find`: the completion palette PRE-FILLED
-# with the line "herbctl find" — submitting the bare line launches the
-# window switcher; typing a tag after find and submitting focuses the
-# tag (the find machine's `use <needle>` shortcut fires first); the
-# palette's other presses (Shift-Return help, Tab descend) apply as
-# everywhere on $Mod-c. The hidden picker stays reachable for the
-# other callers (the empty-frame hand-off, the clickmap A1).
-keyreg $Mod-g               spawn ~/.local/bin/herbctl open find
+# mod-g: the hidden-window picker (peek floats; when the floating
+# layer is empty — or every float is hidden — it offers the hidden
+# windows via the rofi picker: none -> the all-but-focused windows
+# switcher, exactly one -> revealed directly, more -> the
+# hidden-windows menu). The picker also serves the other callers (the
+# empty-frame hand-off in ModCtrl-d, the clickmap A1).
+keyreg $Mod-g               spawn ~/.local/bin/herbctl hidden
 
 # tile helper: (re)tiles the focused frame's clients (the migrated
 # polyframes tile — the verb lives in herbctl now)
@@ -334,7 +327,7 @@ keyreg $ModShift-f          attr clients.focus.fullscreen toggle
 keyreg $Mod-x               spawn ~/.local/bin/herbctl yank
 # ModShift-x: the SEND override (`herbctl yank --send`): the focused
 # window DRAGGED to the previously-used tag (use_previous + bring);
-# an empty source tag with no focused window opens the tag switcher
+# an empty source tag with no focused window opens the tag search
 # (the Mod-t register); a switch landing on a still-empty tag after
 # the settle re-read does the same; a single tag (nothing was brought
 # into view) hands off to `herbctl open` prefilled to `herbctl new
@@ -381,7 +374,9 @@ keyreg $Mod-Return          spawn ~/.local/bin/herbctl new terminal
 
 # the WM command selector (the dynamic rofi palette over the helper
 # scripts + completable herbctl verbs — the former `run` verb)
-keyreg $Mod-t               spawn ~/.local/bin/herbctl open
+# tag search (the find machine — `use <needle>` focuses/creates a tag;
+# with no needle it walks the tags)
+keyreg $Mod-t               spawn ~/.local/bin/herbctl find
 
 # tag switcher
 keyreg $ModCtrl-t               spawn ~/.local/bin/polyframes tags
