@@ -55,12 +55,12 @@ status:
 	@$(ONDEPLOY) managed herbctl status
 
 uninstall:
-	@rm -f "$(ARTIFACT)"
+	@rm -f "$(ARTIFACT)" "$(LINK)/herbctl.bin"
 
 # ── the source route composed through steps ─────────────────────────────
 install-source: build link
 
-build: deps-install compile rename-artifact link
+build: deps-install compile rename-artifact link sanitize
 
 deps-dir:
 	@mkdir -p "$(SUB_DIR)/node_modules/.tmp"
@@ -76,13 +76,14 @@ deps-install: deps-dir
 		|| echo "herbctl: herbstutil tip re-resolve skipped (offline — lockfile resolution kept)"
 
 # compile — freshness guard: skip the ~120MB standalone recompile when
-# dist/herbctl is newer than every input (src/, package.json,
-# bunli.config.ts). FORCE=1 forces. bun.lock is deliberately excluded
-# (bun install touches its mtime on no-change runs).
+# the DEPLOYED binary (the .bin artifact — the wrapper's exec target)
+# is newer than every input (src/, package.json, bunli.config.ts).
+# FORCE=1 forces. bun.lock is deliberately excluded (bun install
+# touches its mtime on no-change runs).
 compile:
-	@if [ "$(FORCE)" = "1" ] || [ ! -x "$(SUB_DIR)/dist/herbctl" ] || \
+	@if [ "$(FORCE)" = "1" ] || [ ! -x "$(LINK)/herbctl.bin" ] || \
 	   find "$(SUB_DIR)/src" "$(SUB_DIR)/package.json" "$(SUB_DIR)/bunli.config.ts" \
-	        -newer "$(SUB_DIR)/dist/herbctl" 2>/dev/null | grep -q .; then \
+	        -newer "$(LINK)/herbctl.bin" 2>/dev/null | grep -q .; then \
 		cd "$(SUB_DIR)" && bun x bunli build --targets linux-x64 --minify; \
 	else \
 		echo "herbctl: up to date (FORCE=1 to rebuild)"; \
@@ -93,9 +94,35 @@ compile:
 # hard-linked dist/herbctl; the stray source map leaves with it.
 rename-artifact:
 	@if [ -f "$(SUB_DIR)/dist/index" ]; then \
-		mv -f "$(SUB_DIR)/dist/index" "$(SUB_DIR)/dist/herbctl"; \
-		rm -f "$(SUB_DIR)/dist/index.map"; \
+		if [ "$$(readlink -f "$(SUB_DIR)/dist/index")" = "$$(readlink -f "$(SUB_DIR)/dist/herbctl")" ]; then \
+			rm -f "$(SUB_DIR)/dist/index"; \
+		else \
+			mv -f "$(SUB_DIR)/dist/index" "$(SUB_DIR)/dist/herbctl"; \
+			rm -f "$(SUB_DIR)/dist/index.map"; \
+		fi; \
 	fi
+
+# sanitize — THE WRAPPER: the bun-compiled ELF must never see the
+# CALLER's cwd — bun reads bunfig.toml from the cwd, and opencode
+# session/project dirs inject theirs (a preload line kills the
+# compiled binary on spawn — every tracker spawned from a session
+# dir died instantly). The stowed `herbctl` is a POSIX sh wrapper
+# that runs the binary from $HOME: no bunfig there, no relative
+# paths in the verb set. IDEMPOTENT: the ELF lands at herbctl.bin
+# only when the artifact IS a fresh ELF (an ELF is >1MiB; the
+# wrapper ~250B) AND not already the same inode — the on-deploy
+# link may hard-link the two names (a bare mv would error
+# "same file").
+sanitize:
+	@if [ -f "$(ARTIFACT)" ] && [ $$(wc -c < "$(ARTIFACT)") -gt 1048576 ]; then \
+		if [ ! "$$(readlink -f "$(ARTIFACT)")" = "$$(readlink -f "$(LINK)/herbctl.bin")" ]; then \
+			mv -f "$(ARTIFACT)" "$(LINK)/herbctl.bin"; \
+		else \
+			rm -f "$(ARTIFACT)"; \
+		fi; \
+	fi
+	@printf '#!/bin/sh\n# herbctl — the wrapper: the bun binary runs from $$HOME\n# (bun reads bunfig.toml from the cwd; session dirs inject theirs —\n# a preload line kills the compiled binary on spawn).\ncd "$$HOME" && exec "$$HOME/.local/bin/herbctl.bin" "$$@"\n' > "$(ARTIFACT)"
+	@chmod +x "$(ARTIFACT)"
 
 link:
 	@$(ONDEPLOY) managed herbctl link
