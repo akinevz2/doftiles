@@ -148,7 +148,7 @@ DEPS_MAKEFILE = -C $(CURDIR)/$(1) --no-print-directory -f \
 	all stow wm stow-packages adopt adopt-restore bashrc \
 	restow unstow clean status services-check services-start \
 	services-stop services-headless services-headless-drop \
-	restart update pull healing-clean ff-to-development describe help add-packages build rebuild \
+	restart update pull healing-clean ff-to-development push describe help add-packages build rebuild \
 	retire-removed stow-status install-status update-status rebuild-status
 
 .NOTPARALLEL:
@@ -323,6 +323,8 @@ help:
 	@echo "      → make update → rebase → push + merge to main if"
 	@echo "      clean, bail if not (DEPLOY=0: no stow)"
 	@echo "  describe   propose a commit message (staged set; falls back to the uncommitted set — unstaged diff + untracked files)"
+	@echo "  ff-to-development  stage→commit→sync→rebase→push sweep (submodules + user branch) + main ff"
+	@echo "  push       ff-to-development, then the plain git push of dots' main"
 	@echo "      (opencode run; read-only — commit and push yourself;"
 	@echo "      MODEL=<provider/model>, DESCRIBE_BYTES=<n>)"
 	@echo "  commit     on-deploy contribute: report + sync + publish"
@@ -1067,6 +1069,15 @@ ff-to-development:
 		echo "ff-to-development: on main, clean — the user branch '$$cur' is merged"; \
 	fi; \
 	if [ "$(DEPLOY)" != "0" ]; then $(SELF) stow; fi
+
+# push — the one-command end: the full multi-project sweep (commit the
+# staged work everywhere, sync, rebase, push the submodules and the
+# user branch, fast-forward main) followed by the PLAIN git push of
+# dots — the sweep itself only fast-forwards main LOCALLY (its push
+# rides the user branch), so origin/main catches up here. A no-op
+# after an already-synced run: everything is pushed, main matches.
+push: ff-to-development
+	@git push && echo "push: origin/main updated"
 
 # describe — the commit-message helper: hands the STAGED changes to
 # opencode (one non-interactive `opencode run`) and prints a proposed

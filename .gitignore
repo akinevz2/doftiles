@@ -62,11 +62,10 @@ opencode/.config/opencode/opencode.jsonc
 # the opencode-engage plugin: vendored submodule checkout (synced to
 # github.com/akinevz2/opencode-engage); stow ships it, the repo carries
 # only the gitlink (+ its .gitmodules registration). The TUI/panel
-# artifact SYMLINKS (the hlwm-adapter pattern — tracked relative links
-# into the submodule's build/ output, gitignored there) are tracked
-# repo content; the blobs are NOT (build artifacts never enter dots).
-opencode/.local/bin/opencode-engage-panel
-opencode/.local/bin/opencode-engage-tui
+# artifacts follow the hlwm-adapter pattern: the build lands INSIDE the
+# checkout (packages/engage-tui/build/, gitignored there) and the
+# deploy points are TRACKED RELATIVE SYMLINKS (repo content); the blobs
+# are NOT (build artifacts never enter dots).
 
 # personal identity ships only on personal branches (kine) — never main
 shell/.my-credentials

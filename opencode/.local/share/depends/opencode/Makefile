@@ -41,13 +41,18 @@ export FORCE DRY M
 # build rung — the top-level `make stow/build` walk greps `^build:`;
 # a registry metapackage has nothing to compile EXCEPT the vendored
 # opencode-engage TUI PACKAGE (packages/engage-tui): two bun --compile
-# binaries deployed to the package's .local/bin (stow ships them onto
-# PATH) — the legacy ANSI monitor (engage-tui) and the OpenTUI TSX
+# binaries, the legacy ANSI monitor (engage-tui) and the OpenTUI TSX
 # fleet-manager (the monitor routine spawns the fleet-manager; the TSX
 # compile runs from the package dir so its tsconfig jsx settings apply).
-# Freshness-guarded: skips when no source file is newer than the
-# artifacts. Fail-soft when the vendored checkout is absent (machines
-# without it) — loud, like project-config.
+# THE HLWM-ARTIFACT PATTERN: the build writes INTO the submodule
+# checkout (packages/engage-tui/build/, gitignored there — the script's
+# own defaults, no PANEL_OUT/LEGACY_OUT overrides); the deploy points
+# at dots/<pkg>/.local/bin are TRACKED RELATIVE SYMLINKS into the
+# checkout (blobs never enter dots). Freshness-guarded on the CHECKOUT
+# artifacts: skips when no source file is newer than them. Fail-soft
+# when the vendored checkout is absent (machines without it) — loud,
+# like project-config. The deploy-point symlinks are repo content:
+# stow ships them; the build only (re)points them.
 # Path anchoring: these resolve against THE ADAPTER FILE's own
 # directory, never the cwd — the runner invokes this Makefile with the
 # PACKAGE dir as cwd (`make -C dots/<pkg> -f .local/share/depends/...`),
@@ -57,8 +62,9 @@ export FORCE DRY M
 ADAPTER_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))/
 ENGAGE_DIR := $(ADAPTER_DIR)../../opencode-engage
 ENGAGE_PKG := $(ENGAGE_DIR)/packages/engage-tui
-ENGAGE_BIN := $(ADAPTER_DIR)../../../../.local/bin/opencode-engage-tui
-PANEL_BIN  := $(ADAPTER_DIR)../../../../.local/bin/opencode-engage-panel
+ENGAGE_BIN := $(ENGAGE_PKG)/build/engage-tui
+PANEL_BIN  := $(ENGAGE_PKG)/build/engage-panel
+DEPLOY     := $(abspath $(ADAPTER_DIR)../../../../.local/bin)
 
 build:
 	@if [ ! -d "$(ENGAGE_PKG)" ]; then \
@@ -66,10 +72,14 @@ build:
 	elif [ -x "$(ENGAGE_BIN)" ] && [ -x "$(PANEL_BIN)" ] && [ -z "$$(find $(ENGAGE_DIR)/packages $(ENGAGE_DIR)/package.json $(ENGAGE_PKG) -newer $(PANEL_BIN) -print -quit 2>/dev/null)" ]; then \
 		echo "opencode: engage binaries up to date ($(PANEL_BIN))"; \
 	else \
-		mkdir -p "$(ADAPTER_DIR)../../../../.local/bin" \
-			&& cd "$(ENGAGE_PKG)" && bun install --quiet \
-			&& PANEL_OUT="$(PANEL_BIN)" LEGACY_OUT="$(ENGAGE_BIN)" bun run scripts/build.ts \
-			&& echo "opencode: engage binaries compiled -> $(ENGAGE_BIN) $(PANEL_BIN)"; \
+		cd "$(ENGAGE_PKG)" \
+			&& bun install --quiet \
+			&& bun run scripts/build.ts \
+		&& mkdir -p "$(DEPLOY)" \
+		&& rm -f "$(DEPLOY)/opencode-engage-tui" "$(DEPLOY)/opencode-engage-panel" \
+		&& ln -sfn ../share/opencode-engage/packages/engage-tui/build/engage-tui "$(DEPLOY)/opencode-engage-tui" \
+		&& ln -sfn ../share/opencode-engage/packages/engage-tui/build/engage-panel "$(DEPLOY)/opencode-engage-panel" \
+		&& echo "opencode: engage binaries compiled INTO the checkout; deploy points linked"; \
 	fi
 
 # ── install: the pkg route straight through on-deploy (bun is the only
