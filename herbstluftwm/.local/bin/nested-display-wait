@@ -1,15 +1,27 @@
 #!/bin/bash
 # nested-display-wait — hold Xwayland back until the WSLg Weston output has
-# a real size. Runs as xwayland.service ExecStartPre, BEFORE the server starts.
+# the REAL Windows screen size, so Xwayland -fullscreen is born at the full
+# display size. Runs as xwayland.service ExecStartPre, BEFORE the server
+# starts.
 #
 # WSLg's Weston comes up with an unsized head (0x0) and only learns the
 # Windows monitor layout when the Windows RDP client (mstsc) connects —
-# ~7s after boot on WS-MINIFRIDGE. Xwayland -fullscreen started before
-# that opens at the fallback size and is resized by Weston afterwards
-# (the low-res window at every launch, 2026-12-10).
+# ~7s after boot. Worse, it can learn a WRONG size first (the RDP
+# fallback — 640x480 today, or the un-maximized window — 1920x1080 in
+# weston.log): the old signal here ("any head mode change with a
+# non-zero width") passed the wait on the FIRST nonzero mode, and
+# Xwayland -fullscreen took whatever the head had at birth — the
+# temporarily-small window at every launch. nested-display-init's
+# late xrandr resize then corrected it visibly (the resize flash).
 #
-# The signal is WSLg's own weston.log (truncated per boot): a head mode
-# change with a non-zero width.
+# The fix (2026-12-23): the pass criterion is the wanted size.
+#   1. WANT — the Windows primary resolution via interop
+#      (PrimaryScreen.Bounds, no hardcoded size).
+#   2. PASS when the weston.log's latest head mode == WANT. Only when
+#      interop is unavailable does the legacy any-nonzero rule apply.
+# Xwayland then opens full-size at birth; nested-display-init's
+# ExecStartPost becomes a fast verify (first xrandr attempt confirms),
+# and the visible resize flash is gone.
 #
 # Failure doctrine: a session at the wrong size beats no session — the
 # wait is bounded and ALWAYS exits 0; past the bound Xwayland starts as
@@ -23,17 +35,41 @@ TRIES=${NESTED_DISPLAY_WAIT_TRIES:-60}   # x 0.5s = 30s bound
 # not a WSLg host: nothing to wait for
 [ -r "$LOG" ] || exit 0
 
+# WHAT size we wait for: the Windows primary screen, via interop
+PS=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
+WANT=""
+if [ -x "$PS" ]; then
+    WANT=$(timeout 10 "$PS" -NoProfile -NonInteractive -Command \
+        "Add-Type -AssemblyName System.Windows.Forms; \
+         \$b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; \
+         Write-Output (\$b.Width.ToString() + 'x' + \$b.Height.ToString())" \
+        2>/dev/null | tr -d "\r")
+fi
+
+# the LATEST sized head from the log
+last_head_mode() {
+    sed -n 's/.*NEW width:\([0-9]\{1,\}\), height:\([0-9]\{1,\}\).*/\1x\2/p' "$LOG" 2>/dev/null | tail -1
+}
+
 i=0
 while [ "$i" -lt "$TRIES" ]; do
-    if grep -q -E 'Head mode change:.* NEW width:[1-9][0-9]*,' "$LOG" 2>/dev/null; then
-        # let Weston finish enabling the sized outputs
+    if [ -n "$WANT" ]; then
+        got=$(last_head_mode)
+        if [ "$got" = "$WANT" ]; then
+            # let Weston finish enabling the sized outputs
+            sleep 1
+            echo "nested-display-wait: WSLg head at $WANT after $((i / 2))s — Xwayland will open full-size"
+            exit 0
+        fi
+    elif grep -q -E 'Head mode change:.* NEW width:[1-9][0-9]*,' "$LOG" 2>/dev/null; then
+        # no interop: the legacy any-nonzero rule can only ever guess
         sleep 1
-        echo "nested-display-wait: WSLg output sized after $((i / 2))s"
+        echo "nested-display-wait: WSLg output sized (interop unavailable, any-nonzero rule) after $((i / 2))s"
         exit 0
     fi
     i=$((i + 1))
     sleep 0.5
 done
 
-echo "nested-display-wait: WSLg output unsized after $((TRIES / 2))s — starting Xwayland at the default size" >&2
+echo "nested-display-wait: WSLg head not at ${WANT:-any-sensible-size} after $((TRIES / 2))s — starting Xwayland at the default size (nested-display-init remains the rescue)" >&2
 exit 0

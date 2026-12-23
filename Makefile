@@ -25,6 +25,11 @@
 #
 # Exit codes: 2 env/precondition, 1 operational failure, 0 ok/no-op.
 
+# serial-execution doctrine: the dependency CHAINS carry the order
+# (dep-toolchains → dep-sync → …; build → stow → bashrc), which make
+# honours only serially — this Makefile relies on it throughout
+.NOTPARALLEL:
+
 SHELL  := /bin/bash
 MAKE   := make
 SELF   := $(MAKE) --no-print-directory
@@ -76,9 +81,24 @@ STOWED_FILE := $(HOME)/.local/share/doftiles/stowed
 STOWED_NOW  := $(shell cat $(STOWED_FILE) 2>/dev/null)
 
 # deployment knobs: FORCE=1 -> on-deploy runs without confirmations (--force -f) and
-# recovers from stow conflicts (repo unstow, then retry)
+# recovers from stow conflicts (repo unstow, then retry). YES is exported
+# so composite prerequisite chains (rebuild → install) inherit it.
 F := $(if $(filter 1,$(FORCE)),-f,)
 export FORCE
+export YES
+
+# ADOPT=1 — the stow-conflict fallback: when the plain `stow` fails on
+# filesystem conflicts, the stow steps route through the adopt flow
+# (on-deploy preserve --adopt: stow -R --adopt per package — the live
+# $HOME bytes move INTO the repo, an insurance snapshot goes to the
+# preserve store, NOTHING is committed). Review with `git diff`, keep
+# with git add/commit, or revert per package: `make adopt-restore`.
+# Without ADOPT=1 a conflict still fails the stow as before.
+ADOPT ?= 0
+
+# PKGS — the package scope of the adopt targets (override per call:
+# `make adopt-restore PKGS=herbstluftwm`).
+PKGS ?= $(WM_PACKAGES)
 
 # TIMEOUT=<seconds> — the agentic-run knob: caps EACH on-deploy
 # sub-invocation (never the overall recipe) so a stalled/never-
@@ -123,12 +143,15 @@ DEPS_MAKEFILE = -C $(CURDIR)/$(1) --no-print-directory -f \
 .PHONY: depends bootstrap force-upgrade configure livereload \
 	sudo rigor commit \
 	depends-% sources-% \
-	on-deploy \
-	install reinstall all stow wm bashrc \
+	on-deploy on-deploy-build dep-toolchains dep-sync dep-trust dep-install \
+	install reinstall configure-gate requirement-walk packages-deploy install-gate \
+	all stow wm stow-packages adopt adopt-restore bashrc \
 	restow unstow clean status services-check services-start \
 	services-stop services-headless services-headless-drop \
-	restart update ff-to-development describe help add-packages build rebuild \
+	restart update pull healing-clean ff-to-development describe help add-packages build rebuild \
 	retire-removed stow-status install-status update-status rebuild-status
+
+.NOTPARALLEL:
 
 # ── depends ────────────────────────────────────────────────────────────
 # The single entry point for all dependency assurance: toolchain
@@ -148,7 +171,17 @@ DEPS_MAKEFILE = -C $(CURDIR)/$(1) --no-print-directory -f \
 #      target gets it run (global bun trust grants, etc.).
 #   5. ADAPTER INSTALL — on-deploy depends --install walks the
 #      system.depends packages (sync + build + install per adapter).
-depends:
+# Atomic stages, CHAINED by prerequisites (each stage depends on the
+# previous one) instead of self-calls inside a recipe: make resolves the
+# order, `make -j` stays correct, and each stage can be run alone.
+#
+#   dep-toolchains  bun + rustup adapter builds (the bootstrap route —
+#                   everything below may need them)
+#   dep-sync        manifest-scoped submodule sync (SYNC=0 / SUB_DIRTY skip)
+#   on-deploy       the on-deploy binary build (→ built + stow-linked)
+#   dep-trust       the trust sweep of every adapter declaring a trust:
+#   dep-install     the on-deploy depends --install walk
+dep-toolchains:
 	@echo "depends: toolchain metapackages"
 	@for tc in bun rustup; do \
 		mf="depends/.local/share/depends/$$tc/Makefile"; \
@@ -156,6 +189,8 @@ depends:
 			$(MAKE) -C depends --no-print-directory -f ".local/share/depends/$$tc/Makefile" build || exit 1; \
 		fi; \
 	done
+
+dep-sync: dep-toolchains
 	@echo "depends: submodule sync"
 	@if [ "$(SYNC)" = "0" ]; then \
 		echo "depends: SYNC=0 — the submodule update is SKIPPED (building from the local checkouts)"; \
@@ -168,7 +203,8 @@ depends:
 		echo "depends: no submodules configured (system.depends is empty)"; \
 	fi
 	git submodule foreach --quiet 'case " $(DEPS_SUBMODULES) " in *" $$sm_path "*) b=$$(git config -f .gitmodules --get submodule."$$displaypath".branch 2>/dev/null); [ -n "$$b" ] || b=main; git checkout -q -B "$$b" 2>/dev/null; true;; esac'
-	@$(SELF) on-deploy
+
+dep-trust: dep-sync on-deploy
 	@echo "depends: trust sweep"
 	@for pkg in $(WM_PACKAGES); do \
 		mf="$$pkg/.local/share/depends/$$pkg/Makefile"; \
@@ -184,8 +220,14 @@ depends:
 		$(MAKE) -C depends --no-print-directory -f ".local/share/depends/$$tc/Makefile" trust || \
 			echo "depends: trust FAILED for $$tc (continuing)" >&2; \
 	done
+
+dep-install: dep-trust
 	@echo "depends: adapter install"
 	@$(TIMEOUT_CMD) $(ONDEPLOY_BIN) depends --install $(F)
+
+# depends — the composed gate: nothing but the dependency chain (the
+# chain resolves toolchain → sync → binary → trust → adapter install).
+depends: dep-install
 
 # sudo — the pre-flight grant: the root-check lives here (recipes that
 # need root depend on this target). As root we just proceed; otherwise
@@ -229,12 +271,13 @@ configure:
 # help — the recipe listing
 help:
 	@echo "recipes:"
-	@echo "  depends    all dependency assurance: toolchains (bun, rustup),"
-	@echo "      submodule sync, on-deploy build, trust sweep, adapter install"
+	@echo "  depends    composed gate: dep-toolchains -> dep-sync ->"
+	@echo "      on-deploy -> dep-trust -> dep-install (chained prereqs;"
+	@echo "      each stage runs alone, e.g. make dep-sync)"
 	@echo "  bootstrap  alias for depends"
 	@echo "  configure  the reconfiguration gate: TUI menu on a tty, else"
 	@echo "      FORCE=1 or error"
-	@echo "  on-deploy  rebuild the binary from its checkout + stow the package"
+	@echo "  on-deploy  build (on-deploy-build) + stow on-deploy + depends"
 	@echo "  install    OFFLINE: configure + wm.depends binary walk +"
 	@echo "      preserve + packages install (no sync)"
 	@echo "  reinstall  SYNCING: pull + on-deploy rebuild + full install"
@@ -268,6 +311,11 @@ help:
 	@echo "      <pkg>/.local/share/<pkg> (errors when absent/unreadable)"
 	@echo "  unstow     drop the wm.depends stack's links"
 	@echo "  clean      drop the wm.depends stack's links"
+	@echo "  adopt      absorb conflicting live \$HOME files into the repo"
+	@echo "      (stow --adopt route; nothing committed)"
+	@echo "  adopt-restore  adopt + git-restore the adopted files back to"
+	@echo "      HEAD — per-package prompt before the restore (YES=1"
+	@echo "      restores without it); scope: PKGS=<pkg> override"
 	@echo "  update     SYNC-ONLY: fetch + fast-forward + submodules to"
 	@echo "      latest (no build, no deploy — run 'make rebuild' for that)"
 	@echo "  ff-to-development  developer publish flow: preflight (refuse"
@@ -290,7 +338,9 @@ help:
 	@echo "  services-headless  enable+start the nested-X stack (xvfb +"
 	@echo "      x11vnc, on demand — conflicts with the display provider)"
 	@echo "  services-headless-drop  stop it + remove the boot symlinks"
-	@echo "  restart    deploy + enable/start the service chain, then restart it"
+	@echo "  restart    restow, then ONE systemd transaction over the"
+	@echo "      session units + herbst reload-in-process (no WM restart,"
+	@echo "      no flash — see the FLASH diagnosis at the target)"
 	@echo "  add-packages  the wm.depends binary walk: verify + install the"
 	@echo "      missing (YES=1 headless; sudo grant on a tty)"
 	@echo "  rigor  maintenance guard: sweep checks, package versioning,"
@@ -299,6 +349,8 @@ help:
 	@echo "knobs:"
 	@echo "  FORCE=1    the non-interactive + fail-safe knob (retry after unstow)"
 	@echo "  YES=1      bypass confirmations (headless)"
+	@echo "  ADOPT=1    the stow steps fall back to the adopt flow on"
+	@echo "      conflicts (absorb live \$HOME files; adopt-restore reverts)"
 	@echo "  TIMEOUT=<s>  cap EACH on-deploy sub-invocation (agentic deploys)"
 
 # rigor — the maintenance guard: scripts/rigor is NOT used; the guard
@@ -404,21 +456,16 @@ add-packages:
 	@$(TIMEOUT_CMD) $(ONDEPLOY_BIN) install $(if $(YES),--yes)
 
 # ── on-deploy itself ──────────────────────────────────────────────────
-# on-deploy — rebuilds dots/on-deploy/.local/bin/on-deploy from the
-# submodule checkout WHEN THE CHECKOUT IS FRESHER than the artifact
-# (a pull updates the source mtimes, so pulled changes always land a
-# fresh binary; FORCE=1 forces). The depends package hosts the
-# bootstrap build; the adapter build + stow ride on every invocation.
-on-deploy:
-	@# the checkout update is BOOTSTRAP-OWNED: on-deploy is deliberately
-	@# OUTSIDE the configured system.depends scope (the manifest-scoped
-	@# submodule flows never chase it), so the bootstrap syncs+updates
-	@# JUST its own checkout here — at the tracked branch tip, like
-	@# every other submodule, then attaches the branch (see depends).
-	@# DIRTY guard: with uncommitted changes or unpushed commits in the
-	@# checkout the dance is SKIPPED (update --remote would drag the
-	@# checkout backward onto its origin tip) — the local checkout is
-	@# what gets built and deployed, testable without committing.
+# on-deploy-build — the ATOMIC build: the bootstrap checkout dance
+# (bootstrap-owned: on-deploy is deliberately OUTSIDE the configured
+# system.depends scope, so the dance here syncs JUST its own checkout —
+# at the tracked branch tip, like every other submodule, then attaches
+# the branch) and the adapter build+link from the checkout.
+# DIRTY guard: with uncommitted changes or unpushed commits in the
+# checkout the dance is SKIPPED (update --remote would drag the
+# checkout backward onto its origin tip) — the local checkout is
+# what gets built and deployed, testable without committing.
+on-deploy-build: dep-toolchains
 	@if [ "$(SYNC)" = "0" ]; then \
 		echo "on-deploy: SYNC=0 — the checkout dance is SKIPPED (building from the local checkout)"; \
 	elif [ -n "$(SUB_DIRTY)" ]; then \
@@ -431,28 +478,38 @@ on-deploy:
 			git -C on-deploy/.local/share/on-deploy checkout -q -B "$$b" 2>/dev/null || true; \
 	fi
 	@$(MAKE) -C depends --no-print-directory -f .local/share/depends/on-deploy/Makefile install FORCE=$(FORCE)
-	@# the omitted recipe was stow-on-deploy: on a fresh clone (the
-	@# force-upgrade flow) nothing is stowed yet — the fresh binary sits
-	@# at dots/on-deploy/.local/bin/on-deploy with NO ~/.local/bin link;
-	@# stow the package FIRST so the link pre-exists the binary's first
-	@# routing use (ONDEPLOY_RUN in the pattern verbs also falls back to
-	@# the package artifact for the same reason)
-	@$(SELF) stow-on-deploy
-	@$(SELF) stow-depends
+
+# The comment on the stow steps: on a fresh clone (the force-upgrade
+# flow) nothing is stowed yet — the fresh binary sits at
+# dots/on-deploy/.local/bin/on-deploy with NO ~/.local/bin link; stow
+# the package FIRST so the link pre-exists the binary's first routing
+# use (ONDEPLOY_RUN in the pattern verbs also falls back to the package
+# artifact for the same reason).
+# The pattern verbs get the build as an EXTRA prerequisite via the
+# recipe-less rules below — make merges it with the stow-% pattern.
+stow-on-deploy stow-depends: on-deploy-build
+
+# on-deploy — the composite verb: build (prerequisite) + the two stow
+# steps (prerequisites; serial make runs them in the listed order —
+# build first, then the links).
+on-deploy: on-deploy-build stow-on-deploy stow-depends
 
 # ── stowing ───────────────────────────────────────────────────────────
-# install — OFFLINE install: configure, verify wm.depends binaries,
-# resolve conflicts, run each package's adapter install rule. No pull,
-# no submodule sync — operates on whatever is on disk. Use `make
-# reinstall` for the syncing variant that pulls first.
-install: install-status
+# ── installing ────────────────────────────────────────────────────────
+# install / reinstall share one atomic chain. The requirement walk is
+# the one step that may FAIL non-fatally (missing wm.depends binaries
+# on a headless run must not abort the deploy): it records the failure
+# in a stamp file, and install-gate turns the stamp into an error AFTER
+# every other step has run — the failure-tolerance that used to live in
+# a walk_failed shell variable is now make-mediated ordering.
+WALK_STAMP := $(HOME)/.local/share/doftiles/.install-walk-failed
+
+configure-gate:
 	@if [ ! -x "$(ONDEPLOY_RUN)" ]; then \
 		echo "install: on-deploy binary missing — run 'make on-deploy' first" >&2; exit 1; \
 	fi
-	@set -e; \
-	reason='$(RECONFIGURE_REASON)'; walk_failed=0; \
-	if [ -n "$$reason" ]; then \
-		echo "install: configure ($$reason)"; \
+	if [ -n "$(RECONFIGURE_REASON)" ]; then \
+		echo "install: configure ($(RECONFIGURE_REASON))"; \
 		if [ -n "$(YES)" ]; then \
 			ONDEPLOY_INSTALL_CHAIN=1 $(TIMEOUT_CMD) $(ONDEPLOY_BIN) configure </dev/null; \
 		else \
@@ -462,70 +519,117 @@ install: install-status
 		echo "install: configure skipped (config recorded; manifests clean — 'on-deploy configure' to edit)"; \
 	fi; \
 	rc=$$?; \
-	if [ $$rc -eq 130 ]; then exit 130; elif [ $$rc -ne 0 ]; then echo "install: configure FAILED — continuing (recorded config kept)"; fi; \
-	if $(TIMEOUT_CMD) $(ONDEPLOY_BIN) install $(if $(YES),--yes); then \
+	if [ $$rc -eq 130 ]; then exit 130; elif [ $$rc -ne 0 ]; then echo "install: configure FAILED — continuing (recorded config kept)"; fi
+
+requirement-walk:
+	@if $(TIMEOUT_CMD) $(ONDEPLOY_BIN) install $(if $(YES),--yes); then \
+		rm -f "$(WALK_STAMP)"; \
 		echo "install: requirement walk ok"; \
 	else \
+		touch "$(WALK_STAMP)"; \
 		echo "install: requirement walk FAILED — wm.depends binaries remain missing" >&2; \
 		echo "  (headless: no tty for the sudo grant — re-run 'make add-packages' on a tty, or install YES=1 with credentials granted)" >&2; \
-		walk_failed=1; \
-	fi; \
-	$(TIMEOUT_CMD) $(ONDEPLOY_BIN) preserve --only "$(WM_PACKAGES)"; \
-	$(TIMEOUT_CMD) $(ONDEPLOY_BIN) packages install $(WM_PACKAGES); \
-	$(SELF) bashrc; \
-	$(SELF) status; \
-	[ "$$walk_failed" = 0 ] || { echo "$@: FAILED — the requirement walk left wm.depends binaries missing" >&2; exit 1; }
+	fi
 
-# reinstall — the SYNCING install: pull the repo + submodules to
-# latest, rebuild on-deploy, then run the full install flow. The old
-# `make install` behaviour with its implicit sync.
-reinstall: on-deploy install-status
-	@set -e; \
-	reason='$(RECONFIGURE_REASON)'; walk_failed=0; \
-	if [ -n "$$reason" ]; then \
-		echo "reinstall: configure ($$reason)"; \
-		if [ -n "$(YES)" ]; then \
-			ONDEPLOY_INSTALL_CHAIN=1 $(TIMEOUT_CMD) $(ONDEPLOY_BIN) configure </dev/null; \
-		else \
-			ONDEPLOY_INSTALL_CHAIN=1 $(TIMEOUT_CMD) $(ONDEPLOY_BIN) configure; \
-		fi; \
-	else \
-		echo "reinstall: configure skipped (config recorded; manifests clean — 'on-deploy configure' to edit)"; \
-	fi; \
-	rc=$$?; \
-	if [ $$rc -eq 130 ]; then exit 130; elif [ $$rc -ne 0 ]; then echo "reinstall: configure FAILED — continuing (recorded config kept)"; fi; \
-	if $(TIMEOUT_CMD) $(ONDEPLOY_BIN) install $(if $(YES),--yes); then \
-		echo "reinstall: requirement walk ok"; \
-	else \
-		echo "reinstall: requirement walk FAILED — wm.depends binaries remain missing" >&2; \
-		echo "  (headless: no tty for the sudo grant — re-run 'make add-packages' on a tty, or install YES=1 with credentials granted)" >&2; \
-		walk_failed=1; \
-	fi; \
-	$(TIMEOUT_CMD) $(ONDEPLOY_BIN) preserve --only "$(WM_PACKAGES)"; \
-	$(TIMEOUT_CMD) $(ONDEPLOY_BIN) packages install $(WM_PACKAGES); \
-	$(SELF) bashrc; \
-	$(SELF) status; \
-	[ "$$walk_failed" = 0 ] || { echo "$@: FAILED — the requirement walk left wm.depends binaries missing" >&2; exit 1; }
+packages-deploy:
+	@$(TIMEOUT_CMD) $(ONDEPLOY_BIN) preserve --only "$(WM_PACKAGES)"
+	@$(TIMEOUT_CMD) $(ONDEPLOY_BIN) packages install $(WM_PACKAGES)
+
+install-gate:
+	@if [ -f "$(WALK_STAMP)" ]; then \
+		rm -f "$(WALK_STAMP)"; \
+		echo "install: FAILED — the requirement walk left wm.depends binaries missing" >&2; \
+		exit 1; \
+	fi
+
+# install — OFFLINE: configure, verify wm.depends binaries, resolve
+# conflicts, run each package's adapter install rule. No pull, no
+# submodule sync — operates on whatever is on disk. Use `make
+# reinstall` for the syncing variant that rebuilds on-deploy first.
+# Serial make runs the chain in the listed order: status check →
+# configure → walk → preserve + adapter install → bashrc hook →
+# status → the walk-failure gate.
+install: install-status configure-gate requirement-walk packages-deploy bashrc status install-gate
+
+# reinstall — the SYNCING install: exactly this chain, with the
+# on-deploy rebuild (fetch + recompile + relink) in front.
+reinstall: on-deploy install
 
 # ── stowing ───────────────────────────────────────────────────────────
-# stow / all / wm — OFFLINE restow: stow the stow.depends packages
-# from whatever is on disk. No pull, no submodule sync, no build — the
-# pure link-deployment step. Use `make restow` for the syncing variant
-# that pulls first; `make rebuild` for the full update+build+deploy.
-all stow wm: stow-status
-	@if [ -x "$(ONDEPLOY_RUN)" ]; then \
-		$(TIMEOUT_CMD) $(ONDEPLOY_RUN) stow --only "$(WM_PACKAGES)"; \
-	else \
+# stow-packages — the ONE pure link-deployment step: stow the
+# stow.depends packages from whatever is on disk (its guard is the
+# only precondition). Every stow-spell (stow/all/wm/restow/rebuild)
+# depends on this single step instead of re-implementing it.
+# ADOPT=1: a failing stow falls back to the adopt flow (preserve
+# --adopt) and the stow is retried — the plain failure path is kept
+# unless the knob asks for the override.
+stow-packages: stow-status
+	@if [ ! -x "$(ONDEPLOY_RUN)" ]; then \
 		echo "stow: on-deploy binary missing — run 'make on-deploy' first" >&2; exit 1; \
 	fi
-	@$(SELF) bashrc
+	@if $(TIMEOUT_CMD) $(ONDEPLOY_RUN) stow --only "$(WM_PACKAGES)"; then :; \
+	elif [ "$(ADOPT)" = "1" ]; then \
+		echo "stow: filesystem conflicts — ADOPT=1: adopting the on-disk $HOME files (stow --adopt route)"; \
+		$(TIMEOUT_CMD) $(ONDEPLOY_RUN) preserve --adopt --only "$(WM_PACKAGES)" $(if $(YES),--yes,) || exit 1; \
+		echo "stow: adopted — review with 'git diff'; revert per package: make adopt-restore PKGS=<pkg> (prompts before the git restore)"; \
+		$(TIMEOUT_CMD) $(ONDEPLOY_RUN) stow --only "$(WM_PACKAGES)"; \
+	else \
+		echo "stow: FAILED — filesystem conflicts. Rerun with ADOPT=1 to absorb the live files (make adopt-restore reverts)" >&2; \
+		exit 1; \
+	fi
 
-# restow — the SYNCING stow: pull the repo + submodules to latest,
-# build from the fresh checkouts, then restow. The old `make stow`
-# behaviour: sync + build + deploy.
-restow: on-deploy stow-status build
-	@$(TIMEOUT_CMD) $(ONDEPLOY_BIN) stow --only "$(WM_PACKAGES)"
-	@$(SELF) bashrc
+# ── the adopt knobs ───────────────────────────────────────────────────
+# Both targets drive the SAME preserve --adopt engine the ADOPT=1 stow
+# fallback routes through. Adoption is REVERSIBLE but has commit-safety
+# rails: preserve --adopt BLOCKS on a dirty package tree at HEAD (a
+# clean HEAD is the only restore point it can rely on), snapshots the
+# adopted bytes into ~/.local/state/doftiles/preserve/<pkg>/ as extra
+# insurance, and never commits anything.
+#
+# adopt — absorb the conflicting live $HOME files into the repo now:
+#   the deployed targets then carry the live bytes (mine wins) until
+#   you keep (git add/commit) or restore (below).
+adopt:
+	@$(TIMEOUT_CMD) $(ONDEPLOY_RUN) preserve --adopt --only "$(PKGS)" $(if $(YES),--yes,)
+
+# adopt-restore — the force-overwrite pair: adopt first (the stow
+# conflict is absorbed so the links land), then git-restore the adopted
+# package files back to HEAD — net effect: the conflicting target is
+# overwritten with the dots content. The restore runs ONLY with an
+# explicit per-package confirmation on a tty (or YES=1, headless — set
+# it knowingly: the restore is `git checkout HEAD -- <pkg>`, and the
+# live bytes are then only in the preserve store's insurance snapshot).
+adopt-restore: adopt
+	@set -e; failed=0; \
+	for pkg in $(PKGS); do \
+		changed=$$(git diff --name-only HEAD -- "$$pkg"); \
+		if [ -z "$$changed" ]; then \
+			echo "adopt-restore: $$pkg — nothing adopted, nothing to restore"; \
+			continue; \
+		fi; \
+		echo "adopt-restore: $$pkg — adopted files, to be reverted to HEAD:"; \
+		echo "$$changed" | sed 's/^/    /'; \
+		if [ -t 0 ]; then \
+			printf "    restore this package? [y/N] "; \
+			read -r ans || ans=""; \
+			case "$$ans" in y|Y|yes|YES) ;; *) echo "    skipped (kept: mine wins)"; continue ;; esac; \
+		elif [ "$(YES)" = "1" ]; then \
+			echo "    YES=1 — restoring WITHOUT the prompt"; \
+		else \
+			echo "adopt-restore: $$pkg — no tty and no YES=1; refusing to restore" >&2; \
+			failed=1; continue; \
+		fi; \
+		git checkout HEAD -- "$$pkg" \
+			&& echo "    restored — the deployed link now carries the dots bytes" \
+			|| { echo "    git restore FAILED for $$pkg" >&2; failed=1; }; \
+	done; \
+	exit $$failed
+
+# stow / all / wm — OFFLINE restow: prerequisites only, no recipe. In
+# serial make (this Makefile is .NOTPARALLEL) prerequisites run in the
+# listed order: stow, then the bashrc hook (which must follow the stow
+# that provides ~/.bashrcx).
+all stow wm: stow-packages bashrc
 
 # bashrc — the shell package's post-stow hook: ensure ~/.bashrc sources
 # the stowed ~/.bashrcx. ~/.bashrc itself is the user's preserved file
@@ -572,14 +676,14 @@ build:
 # This is the single command that replaces `make update FORCE=1`:
 #   make rebuild              sync + build (freshness-guarded) + deploy
 #   make rebuild FORCE=1      sync + forced full recompile + deploy
-rebuild:
-	@$(SELF) update
-	@$(SELF) on-deploy
-	@$(SELF) rebuild-status
-	@$(SELF) build
-	@$(SELF) install YES=$(YES)
-	@$(TIMEOUT_CMD) $(ONDEPLOY_BIN) stow --only "$(WM_PACKAGES)"
-	@$(SELF) bashrc
+# Prerequisites only — the chain resolves the order (serial make runs
+# the list top to bottom); NO recipe.
+rebuild: update on-deploy rebuild-status build install stow-packages bashrc
+
+# restow — the SYNCING stow: the on-deploy rebuild (fetch + recompile +
+# relink the binary) and the adapter builds, then the stow chain. The
+# old `make stow` behaviour: sync + build + deploy.
+restow: on-deploy build stow-packages bashrc
 
 # stow-<dots-package> / unstow-<dots-package> — the per-package pattern
 # spelling of the stow/unstow flows (make stow-depends, make
@@ -717,17 +821,33 @@ services-headless-drop:
 		"$(HOME)/.config/systemd/user/default.target.wants/novnc.service"; \
 	systemctl --user daemon-reload
 
-restart: restow services-check
-	@# the display is RE-RESOLVED first (check-x-server persists it for
-	@# every session unit), then the units that read it are relaunched:
-	@# the X server, the WM + its error notifier, and the units that
-	@# INHERIT the manager DISPLAY (dunst, compton render on the
-	@# resolved server — a stale manager value leaves them on another
-	@# display, e.g. WSLg's own :0)
+# The FLASH diagnosis (2026-12-23), why the old shape flashed the
+# nested Xwayland window several times per run:
+#   1. THREE sequential restart batches = three distinct teardown
+#      windows. Each `systemctl restart` is its own transaction: the
+#      probe (check-x-server) restarted first re-resolves DISPLAY, then
+#      xwayland/herbst torn down together, then dunst/compton — the
+#      nested window is destroyed and recreated repeatedly.
+#   2. herbst was restarted as a BINARY, and dunst + compton declare
+#      BindsTo=herbst: restarting the WM STOPPED its dependents, which
+#      were then restarted again one line later — extra churn, extra
+#      flashes. The WM doctrine owns the answer: ExecReload =
+#      `herbstclient reload` re-reads autostart IN PROCESS; the binary
+#      (and every client window) survives — no flash at all.
+# The fix:
+#   - ONE transaction for every session unit (systemd orders them from
+#     the units' own After=/Before=/Requires= — xwayland is Before=
+#     check-x-server by declaration; the manifest order is
+#     documentation, the unit graph is law) → one teardown window.
+#   - herbst separately via try-reload-or-restart: an active WM takes
+#     the ExecReload path (no WM restart, no window remap).
+RESTART_UNITS := $(filter-out herbst,$(SVC_UNITS)) compton
+
+restart: stow-packages
 	@systemctl --user daemon-reload
-	@systemctl --user restart check-x-server.service
-	@systemctl --user restart xwayland.service herbst.service hc_send-error-daemon.service
-	@systemctl --user restart dunst.service compton.service
+	@systemctl --user restart $(addsuffix .service,$(RESTART_UNITS))
+	@systemctl --user try-reload-or-restart herbst.service && \
+		echo "restart: herbst reloaded in process (herbstclient reload — the WM binary survived)"
 
 # ── reporting / maintenance ───────────────────────────────────────────
 # status — a READ verb: no submodule fetch, no build, no restow. The
@@ -810,14 +930,18 @@ SUB_DIRTY := $(strip $(foreach s,$(DEPS_SUBMODULES) on-deploy/.local/share/on-de
 # walk of a nothing-moved run can no longer hide a missing requirement.
 DOTS_ANCHOR := $(shell [ -f "$(HOME)/.config/doftiles.conf" ] && . "$(HOME)/.config/doftiles.conf" 2>/dev/null && echo "$$DOTS")
 
-# update — SYNC-ONLY: fetch the repo + fast-forward/rebase, move every
-# configured submodule to its latest published commit. NO build, NO
-# deploy, NO stow — just synchronise the local checkout with origin.
-# Use `make rebuild` for the full update+build+deploy pipeline.
-# Toolchain assurance runs only when a check says missing.
-update:
-	@$(USER_BRANCH_FLOW); \
-	echo "update: submodules — every configured checkout to the latest published commit of its branch"; \
+# pull — the SHARED fetch stage: the USER_BRANCH_FLOW verbatim (update
+# and force-upgrade both start here — the prerequisite is the
+# resolution, not a self-call).
+pull:
+	@$(USER_BRANCH_FLOW)
+
+# update — SYNC-ONLY: pull, then move every configured submodule to
+# its latest published commit. NO build, NO deploy, NO stow — just
+# synchronise the local checkout with origin. Use `make rebuild` for
+# the full update+build+deploy pipeline.
+update: pull
+	@echo "update: submodules — every configured checkout to the latest published commit of its branch"; \
 	if ! git submodule update --init --remote -- $(DEPS_SUBMODULES) on-deploy/.local/share/on-deploy; then \
 		echo "update: a submodule checkout did not move — it carries uncommitted changes; git left it as-is (commit, push or stash inside it, then re-run)" >&2; \
 		exit 1; \
@@ -1002,19 +1126,27 @@ commit:
 #   5. make stow: the full stack restows with NO conflicts — the whole
 #      point of steps 3-4 (a conflict here means a non-owned real file
 #      sits at a link target; stow's message names it, inspect by hand)
-force-upgrade:
-	$(USER_BRANCH_FLOW)
+# Prerequisite chain: the healing clean runs BEFORE the pull (it needs
+# nothing from origin), then the standard depends → configure → stow
+# stages resolve the rest.
+force-upgrade: healing-clean pull depends configure stow
+
+# healing-clean — the layout-heal step of force-upgrade, extracted: unstow
+# the depends package, sweep the stale residue plain stow -D cannot match
+# (folded/per-file links into dots/depends/.local/share/<pkg> and dangling
+# ~/.local/{bin,share} links for the moved artifacts), drop the legacy
+# artifact copies from dots/depends/.local/bin (it refuses on any file
+# without an owner artifact), restow depends (remnants) + every owning
+# package.
+healing-clean:
 	@$(MAKE) -C depends --no-print-directory -f .local/share/depends/on-deploy/Makefile clean
-	@$(SELF) depends
-	@$(SELF) configure
-	@$(SELF) stow
 
 # depends-% — ONE submodule package install (make depends-herbctl,
 # depends-herbstutil, depends-polyframes — any package in system.depends;
-# an unknown name fails inside the walk). The prerequisite ensures
-# on-deploy exists and toolchains are present (via make depends).
-depends-%:
-	@if [ ! -x "$(ONDEPLOY_BIN)" ]; then $(SELF) depends; fi
+# an unknown name fails inside the walk). The prerequisite is the on-deploy
+# composite: binary exists + toolchains + the home link (was a conditional
+# $(SELF) depends mid-recipe — make resolves it now).
+depends-%: on-deploy
 	$(TIMEOUT_CMD) $(ONDEPLOY_BIN) depends --install --only "$*" $(F)
 
 # herbst (Alias=x-window-manager) is a bulletproof reload: the WM binary
@@ -1025,7 +1157,11 @@ depends-%:
 # NOTE systemd re-reads herbst/dunst ExecReload only after a reload of
 # the unit files — the restow + daemon-reload below happens BEFORE any
 # service reload.
-livereload: restow
+# The old prerequisite was `restow` — the FULL syncing chain (submodule
+# fetch + on-deploy recompile + EVERY package build) on every unit-file
+# edit. The recipe itself stows the unit-owning packages, so the
+# prerequisite was redundant work; livereload is now standalone.
+livereload:
 	@$(TIMEOUT_CMD) $(ONDEPLOY_RUN) check
 	@units=$$(sed -e 's/#.*//' -e '/^[[:space:]]*$$/d' $(if $(wildcard services.depends),services.depends,services.required) | tr -s ' \t' '\n' | grep -v '^$$'); \
 	pkgs=""; \

@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# hc_load — start (and enable) every user service the dots deployment exposes.
+#
+# The unit set is read from the deployment manifests at runtime, so the
+# script never goes stale when a unit is added or dropped:
+#   1. <dots>/services.depends — the ordered services manifest (order is
+#      documentation)
+#   2. every stow package's .config/systemd/user/*.service (units shipped
+#      by a package but not named in the manifest ride along)
+#
+# Everything is started through ONE systemctl transaction: systemd
+# applies the units' own After=/Before=/Requires= graph (xwayland is
+# Before=check-x-server, every consumer is After= it). A single
+# transaction also means one display teardown instead of a per-unit
+# cascade of them — the boot-up / restart flash cause.
+#
+# Usage: hc_load [-n]
+#   -n  start only — skip the enable pass (no boot symlinks touched)
+
+set -euo pipefail
+
+DOTS="${DOTS:-$HOME/dots}"
+
+case "${1:-}" in
+    -h|--help)
+        cat <<'EOF'
+hc_load — start all user services exposed by the dots manifests.
+
+Usage: hc_load [-n]
+
+Reads services.depends plus every stow package's systemd user units,
+enables them (idempotent, keeps the boot symlinks current) and starts
+them in one transaction so systemd's own dependency graph orders the
+display chain. -n starts without touching the enablement.
+EOF
+        exit 0
+        ;;
+    -n) ENABLE=0 ;;
+    "") ENABLE=1 ;;
+    *) echo "usage: hc_load [-n]" >&2; exit 2 ;;
+esac
+
+units=()
+
+# 1 — services.depends, in manifest order
+if [ -f "$DOTS/services.depends" ]; then
+    while read -r u; do
+        [ -n "$u" ] && units+=("$u")
+    done < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$DOTS/services.depends" | tr -s ' \t' '\n' | grep -v '^$')
+fi
+
+# 2 — package-shipped units not named by the manifest
+for f in "$DOTS"/*/.config/systemd/user/*.service; do
+    [ -e "$f" ] || continue
+    u=$(basename "$f" .service)
+    case " ${units[*]:-} " in *" $u "*) ;; *) units+=("$u") ;; esac
+done
+
+if [ "${#units[@]}" -eq 0 ]; then
+    echo "hc_load: no units found under $DOTS" >&2
+    exit 2
+fi
+
+# only units the deployed set can actually see
+known=()
+for u in "${units[@]}"; do
+    if systemctl --user cat "$u.service" >/dev/null 2>&1; then
+        known+=("$u.service")
+    else
+        echo "hc_load: unit not found, skipped: $u" >&2
+    fi
+done
+[ "${#known[@]}" -gt 0 ] || { echo "hc_load: nothing to start" >&2; exit 2; }
+
+systemctl --user daemon-reload
+if [ "$ENABLE" = 1 ]; then
+    # idempotent: keeps the boot symlinks aligned with the current set
+    systemctl --user enable "${known[@]}"
+fi
+exec systemctl --user start "${known[@]}"
