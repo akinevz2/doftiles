@@ -1,6 +1,12 @@
 #!/bin/sh
-# dunst-sound — the notification sound machine (dunstrc [sound-all] rule).
-# Plays crunchy_kick.ogg for EVERY notification dunst displays; the player
+# dunst-sound — the notification sound machine (dunstrc [sound-critical]
+# rule: SEVERE+ / critical urgency notifications only — dunst passes the
+# urgency in the environment; the rule filter keeps low/normal silent).
+# Plays crunchy_kick.ogg; the file is deployed by the system-theme
+# package (dots/system-theme/.local/share/sounds/) — a cross-package
+# dependency, so the player and the file are BOTH resolved at
+# invocation (paplay -> ogg123 -> ffplay) and a missing one is a silent
+# no-op — notifications must never break on hosts without audio.
 # is resolved at INVOCATION (paplay -> ogg123 -> ffplay), no stow-time
 # conditionals. With no player (or no sound server) this is a silent no-op —
 # notifications must never break on hosts without audio.
@@ -11,7 +17,7 @@
 
 set -u
 
-SOUND="${HOME}/.local/share/sounds/crunchy-kick/stereo/crunchy_kick.ogg"
+SOUND="${HOME}/.local/share/sounds/crunchy_kick.ogg"
 [ -r "$SOUND" ] || exit 0
 
 LOCK="${XDG_RUNTIME_DIR:-/tmp}/dunst-sound.lock"

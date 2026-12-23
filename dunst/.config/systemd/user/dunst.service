@@ -14,6 +14,10 @@ Type=simple
 # rofi 2.0 autodetect; force the whole WM session onto X11/VcXsrv.
 Environment=XDG_SESSION_TYPE=x11
 UnsetEnvironment=WAYLAND_DISPLAY
+# the script rules resolve bare names through THIS PATH — the user's
+# stow-deployed bins (~/.local/bin) carry dunst-sound; the manager's
+# default PATH does not (verified: "Unable to run script dunst-sound")
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=/usr/bin/dunst
 # NO automatic restart (session doctrine, 2026-12): see herbst.service.
 
