@@ -183,7 +183,7 @@ DEPS_MAKEFILE = -C $(CURDIR)/$(1) --no-print-directory -f \
 #   dep-install     the on-deploy depends --install walk
 dep-toolchains:
 	@echo "depends: toolchain metapackages"
-	@for tc in bun rustup; do \
+	@for tc in bun rustup dzn; do \
 		mf="depends/.local/share/depends/$$tc/Makefile"; \
 		if [ -f "$$mf" ]; then \
 			$(MAKE) -C depends --no-print-directory -f ".local/share/depends/$$tc/Makefile" build || exit 1; \
