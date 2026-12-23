@@ -768,7 +768,7 @@ sources-%:
 		exit 2; \
 	fi; \
 	echo "sources-$$pkg: $$dir"; \
-	cd "$$dir" && herbctl new terminal
+	herbctl new terminal -d "$$dir"
 
 # unstow / clean — remove the links (the user's real files stay). No
 # on-deploy REBUILD: dropping links needs the installed binary only.
