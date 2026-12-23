@@ -45,7 +45,7 @@ done
 # wanted mode was SET while the RDP window attaches (verified
 # 2026-12-23: with zero sets the root stays 640x480 indefinitely — the
 # "natural" settle of earlier runs was a deferred set applying at
-# attachment). Arming is RE-TRIED on a 3s stamp cadence, not every
+# attachment). Arming is RE-TRIED on a 2s stamp cadence, not every
 # second: a set in the first instants is LOST (the RIA window does not
 # exist yet — the 2026-12-23 stuck-640 run), while a per-second re-arm
 # re-creates the RDP window per set (the rapid-flash loop). 3s = at most
@@ -65,7 +65,7 @@ if [ "${1:-}" = "--probe" ]; then
     need_arm=1
     if [ -f "$stamp" ]; then
         age=$(( $(date +%s) - $(stat -c %Y "$stamp" 2>/dev/null || echo 0) ))
-        [ "$age" -le 3 ] && need_arm=0
+        [ "$age" -le 2 ] && need_arm=0
     fi
     if [ "$need_arm" = 1 ]; then
         xrandr --output XWAYLAND0 --mode "$SIZE" >/dev/null 2>&1 || true
