@@ -32,7 +32,8 @@ menu rows ~38px. `#A55EEA` (the magenta,
 `theme.urgent.outer_color`) demotes to the **background/highlight role**
 — surfaces, washes and the dunst **critical** frame — never the accent.
 The session members riding this palette: `zenity`/polkit-gnome dialogs
-(the authentication surfaces), **dunst** (baseline white text + gold
+(the authentication surfaces — NOTE: zenity is the **GTK3 3.44 build,
+held**; the 4.x libadwaita build ignores `GTK_THEME` and renders bare), **dunst** (baseline white text + gold
 frame; critical gold text on the magenta frame), the **dots-askpass**
 sudo prompt, and gdebi.
 

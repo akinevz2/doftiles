@@ -13,6 +13,16 @@
 # see .shellx.rc), or anything that honours SUDO_ASKPASS. Reads NOTHING
 # from the tty: if no prompt tool answers, exit 1 so sudo fails loudly.
 # The password goes ONLY to stdout; stderr carries diagnostics.
+#
+# ZENITY VERSION PIN (2026-12-23): this prompt REQUIRES the GTK3 zenity
+# (3.44.x — held: `apt-mark hold zenity`; the deb came from
+# old-releases.ubuntu.com pool main/z/zenity zenity_3.44.2-1_amd64.deb).
+# Ubuntu resolute's zenity 4.2 is a LIBADWAITA build and DELIBERATELY
+# ignores GTK_THEME — the sudo prompt rendered stock peach Adwaita-light
+# (verified), while the polkit-gnome dialog (plain GTK3, the same engine
+# this 3.44 build rides) renders HlwmAccessible. If 4.x ever sneaks back,
+# this prompt loses its theme; the rofi branches below are the
+# non-themed fallbacks.
 
 PROMPT="${1:-sudo password}"
 
