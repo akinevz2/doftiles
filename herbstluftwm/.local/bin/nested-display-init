@@ -37,11 +37,18 @@ while [ "$i" -lt 20 ]; do
     xdpyinfo >/dev/null 2>&1 && break
     i=$((i + 1)); sleep 0.5
 done
-sleep 1
 
-# set + verify, retry on regression
-i=0
-while [ "$i" -lt 5 ]; do
+# the settle window: the RDP proxy needs its first seconds to open the
+# Windows placeholder for a freshly-spawned Xwayland — a RandR set
+# bounces (got 640x480, 2026-12-23) until the real window exists, so the
+# xwayland-side invocation must keep retrying well past that. Tunable:
+# NESTED_DISPLAY_INIT_RETRIES x 1s (default 20 = 20s); the already-sized
+# path verifies on its first attempt and costs nothing.
+settle_retries=${NESTED_DISPLAY_INIT_RETRIES:-20}
+i=0   # OWN counter: the xdpyinfo wait above may consume part of $i —
+      # reusing it here silently shortened the window (the 5-attempt
+      # give-up, 2026-12-23)
+while [ "$i" -lt "$settle_retries" ]; do
     xrandr --output XWAYLAND0 --mode "$SIZE" >/dev/null 2>&1
     got=$(xdpyinfo 2>/dev/null | grep -F "dimensions:" | grep -o "[0-9]*x[0-9]*" | head -1)
     if [ "$got" = "$SIZE" ]; then
@@ -50,7 +57,8 @@ while [ "$i" -lt 5 ]; do
         exit 0
     fi
     echo "nested-display-init: attempt $((i + 1)): want $SIZE got ${got:-none}" >&2
-    i=$((i + 1)); sleep 1
+    i=$((i + 1))
+    sleep 1
 done
 
 echo "nested-display-init: root did not settle at $SIZE — run hc_detect-resolution --apply" >&2

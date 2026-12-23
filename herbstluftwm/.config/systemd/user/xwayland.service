@@ -21,6 +21,16 @@ ExecStartPre=%h/.local/bin/nested-display-wait
 ExecStart=/usr/bin/Xwayland -fullscreen :1
 # the nested host display + the WSLg audio chain, for every session unit
 ExecStartPost=/bin/sh -c 'systemctl --user set-environment DISPLAY=:1 PULSE_SERVER=unix:/mnt/wslg/PulseServer'
+# SIZE AT BIRTH: the Windows placeholder for the freshly-spawned nested
+# server opens at a small default (weston logs NO new head mode for the
+# attachment — the log's last lines are stale boot history), so the
+# screen must be sized RIGHT HERE, before any session unit (and the WM)
+# runs. nested-display-init is WM-tolerant (detect_monitors is || true;
+# the env pin is harmless to repeat). herbst.service's own ExecStartPost
+# attempt of the same script then verifies on its FIRST pass — the
+# small→large resize flash of the desktop content is gone. (Fail-soft:
+# the script always exits 0, the bounded rescue stays herbst-side.)
+ExecStartPost=%h/.local/bin/nested-display-init
 
 [Install]
 WantedBy=default.target

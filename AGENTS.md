@@ -91,16 +91,44 @@ quirks, and verification workflows: load `@dots-reference`.
 
 ## Revisit: deploy profiles as discrete specification files
 
-TODO (2026-12-13): the configurable deployment profiles that
-`on-deploy configure` owns today (see `on-deploy configure --show`: the
-deploy target, the session, the stows selection, the submodules
-selection — plus the git identity and the display DPI) are recorded as
-one flat state. Revisit making each profile a DISCRETE specification
-file inside the `depends` package (`~/dots/depends`), so a profile is
-versioned, diffable and selectable on its own instead of being folded
-into the combined recorded configuration. The opt-in `podman` package
-(not in `stows.depends`; `make stow-podman` per machine) is the first
-case that would benefit.
+TODO (2026-12-13, expanded 2026-12-23): the configurable deployment
+profiles that `on-deploy configure` owns today (see `on-deploy
+configure --show`: the deploy target, the session, the stows selection,
+the submodules selection — plus the git identity and the display DPI)
+are recorded as one flat state. Revisit making each profile a DISCRETE
+specification file inside the `depends` package (`~/dots/depends`), so
+a profile is versioned, diffable and selectable on its own instead of
+being folded into the combined recorded configuration. The opt-in
+`podman` package (not in `stows.depends`; `make stow-podman` per
+machine) is the first case that would benefit.
+
+**Design sketch (2026-12-23) — preset `.profiles`, a la `*.depends`:**
+
+- Profile files are PLAINTEXT in `~/dots/depends/` — one
+  `<name>.profile` per preset, same shape/format discipline as the
+  `*.depends` manifests (handcrafted content lines, comments preserved,
+  never machine-generated blobs).
+- A profile specifies a full preset deployment configuration: the
+  `*.depends` manifest deltas it implies — stow package selection,
+  service unit set, system/submodule selection, wm binary
+  requirements — as DECLARATIONS ("what this profile deploys") from
+  which the effective manifests are composed, not as raw copies.
+- `on-deploy configure` is the only interaction point (the doctrine's
+  credentials/credentials-adjacent rule): it lists the available
+  presets, applies the chosen one to the machine's effective
+  manifests, and can SWAP back — end users get shipped preset profiles
+  instead of hand-editing four manifests (e.g. a `nested-x.profile`
+  vs the `real-display.profile` machine profile: today the headless/X
+  stack divergence is manual).
+- Swappable defaults rule: the ACTIVE selection stays recorded in
+  `doftiles.conf` (one `PROFILE=<name>` record), so everything
+  downstream (make, on-deploy verbs) reads the same composed manifests
+  as today — no new machinery in the Makefile, the profiles are just
+  the SOURCE of the manifest content and `configure` is the swap
+  switch.
+- First cases to support: the `podman` opt-in, the nested-X stack vs
+  real-display provider choice, and the `env.d` package (user-branch
+  only today).
 
 ## herbctl declarative arguments
 
