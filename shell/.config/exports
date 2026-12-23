@@ -5,17 +5,23 @@ export MOZ_X11_EGL=1
 
 export LOCAL_BIN=~/.local/bin
 
-# IDE viewing shortcuts 
-# VS Code as the editor only when it is installed
+# IDE viewing shortcuts
+# VS Code as the VISUAL editor only when it is installed; VIEW follows
+# the open-file contract (edit-reuse mode, non-blocking). The COMMIT
+# editor and the "default" editor deliberately fall back to vim — git
+# resolves GIT_EDITOR before VISUAL/EDITOR, so without the explicit vim
+# the VS Code VISUAL would win the commit flow.
 if command -v code >/dev/null 2>&1; then
-    export GIT_EDITOR="code --new-window"
-    export VIEW="code"
+    export VIEW="code -r"
     export VISUAL="code"
 fi
+# the DEFAULT editor: the blocking terminal fallback (git's last
+# resort, bash's C-x C-e). VISUAL beats EDITOR for bash's
+# edit-and-execute-command: the Windows `code` wrapper detaches, so
+# readline would read back an empty buffer instantly — keep it a
+# terminal editor.
 export EDITOR="vim"
-# VISUAL beats EDITOR for bash's C-x C-e (edit-and-execute-command): the
-# Windows `code` wrapper detaches, so readline would read back an empty
-# buffer instantly. Keep it a blocking terminal editor.
+export GIT_EDITOR="vim"
 
 export BUNPATH="${HOME}/.bun/bin"
 export PATH="$LOCAL_BIN:$BUNPATH:$PATH"
@@ -24,6 +30,11 @@ export PATH="$LOCAL_BIN:$BUNPATH:$PATH"
 export GPG_TTY="$(tty)"
 export TERMINAL="alacritty"
 export TERMINAL_launch="herbctl terminal -d ."
+
+# The graphical sudo prompt (see dots-askpass — the WSLg/X routing twin
+# of the polkit agent). Consumed by sudo -A; the interactive shells'
+# sudo() routes there (see .shellx.rc).
+[ -x "$HOME/.local/bin/dots-askpass" ] && export SUDO_ASKPASS="$HOME/.local/bin/dots-askpass"
 
 # Opt-in env fragments: stow packages may ship ~/.config/exports.d/*.sh
 # (the wsl metapackage ships the WSL block). The generic shell knows

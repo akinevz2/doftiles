@@ -9,6 +9,13 @@
 #
 # Method format: PACKAGE=source|pkg (doftiles.conf). The submodule:
 # herbctl -> dots/herbctl/.local/share/herbctl.
+#
+# The .bin era is PRUNED: one stowed entrypoint only — `herbctl` is the
+# POSIX sh wrapper (cd $HOME; exec the ELF); the ELF lives in the
+# submodule checkout at $HOME/.local/share/herbctl/dist/herbctl
+# (stow-reachable, freshly replaced by each build; running processes
+# keep the old inode). No .local/bin/herbctl.bin name is created, and
+# legacy leftovers are pruned by the `prune` step.
 
 # The router passes DOTS + PKG_ROOT on the make command line (from
 # the doftiles.conf DOTS record — the installed dots location); the
@@ -30,8 +37,8 @@ M     ?=
 export FORCE DRY M
 
 .DEFAULT_GOAL := all
-.PHONY: toolchain build deps-dir deps-install compile rename-artifact link \
-        install-source install uninstall status
+.PHONY: toolchain build deps-dir deps-install compile rename-artifact wrapper \
+        prune install-source install uninstall status
 
 # ── the deploy contract (one echo per key; on-deploy consults it) ──────
 	@echo key=HERBCTL
@@ -44,8 +51,8 @@ export FORCE DRY M
 	@echo source_default=source
 	@echo src_target=install-source
 
-# ── the default: build + link ("make; make install" cadence) ───────────
-all: build link
+# ── the default: build + the wrapper entrypoint ────────────────────────
+all: build
 
 # ── install/uninstall/status: deferrals (no branching here) ────────────
 install:
@@ -58,9 +65,9 @@ uninstall:
 	@rm -f "$(ARTIFACT)" "$(LINK)/herbctl.bin"
 
 # ── the source route composed through steps ─────────────────────────────
-install-source: build link
+install-source: build
 
-build: deps-install compile rename-artifact link sanitize
+build: deps-install compile rename-artifact wrapper prune
 
 deps-dir:
 	@mkdir -p "$(SUB_DIR)/node_modules/.tmp"
@@ -76,14 +83,15 @@ deps-install: deps-dir
 		|| echo "herbctl: herbstutil tip re-resolve skipped (offline — lockfile resolution kept)"
 
 # compile — freshness guard: skip the ~120MB standalone recompile when
-# the DEPLOYED binary (the .bin artifact — the wrapper's exec target)
-# is newer than every input (src/, package.json, bunli.config.ts).
-# FORCE=1 forces. bun.lock is deliberately excluded (bun install
-# touches its mtime on no-change runs).
+# the build ARTIFACT in the submodule checkout (the wrapper's exec
+# target, $HOME/.local/share/herbctl/dist/herbctl) is newer than every
+# input (src/, package.json, bunli.config.ts). FORCE=1 forces.
+# bun.lock is deliberately excluded (bun install touches its mtime on
+# no-change runs).
 compile:
-	@if [ "$(FORCE)" = "1" ] || [ ! -x "$(LINK)/herbctl.bin" ] || \
+	@if [ "$(FORCE)" = "1" ] || [ ! -x "$(SUB_DIR)/dist/herbctl" ] || \
 	   find "$(SUB_DIR)/src" "$(SUB_DIR)/package.json" "$(SUB_DIR)/bunli.config.ts" \
-	        -newer "$(LINK)/herbctl.bin" 2>/dev/null | grep -q .; then \
+	        -newer "$(SUB_DIR)/dist/herbctl" 2>/dev/null | grep -q .; then \
 		cd "$(SUB_DIR)" && bun x bunli build --targets linux-x64 --minify; \
 	else \
 		echo "herbctl: up to date (FORCE=1 to rebuild)"; \
@@ -102,30 +110,27 @@ rename-artifact:
 		fi; \
 	fi
 
-# sanitize — THE WRAPPER: the bun-compiled ELF must never see the
+# wrapper — THE ENTRYPOINT: the bun-compiled ELF must never see the
 # CALLER's cwd — bun reads bunfig.toml from the cwd, and opencode
 # session/project dirs inject theirs (a preload line kills the
 # compiled binary on spawn — every tracker spawned from a session
 # dir died instantly). The stowed `herbctl` is a POSIX sh wrapper
-# that runs the binary from $HOME: no bunfig there, no relative
-# paths in the verb set. IDEMPOTENT: the ELF lands at herbctl.bin
-# only when the artifact IS a fresh ELF (an ELF is >1MiB; the
-# wrapper ~250B) AND not already the same inode — the on-deploy
-# link may hard-link the two names (a bare mv would error
-# "same file").
-sanitize:
-	@if [ -f "$(ARTIFACT)" ] && [ $$(wc -c < "$(ARTIFACT)") -gt 1048576 ]; then \
-		if [ ! "$$(readlink -f "$(ARTIFACT)")" = "$$(readlink -f "$(LINK)/herbctl.bin")" ]; then \
-			mv -f "$(ARTIFACT)" "$(LINK)/herbctl.bin"; \
-		else \
-			rm -f "$(ARTIFACT)"; \
-		fi; \
-	fi
-	@printf '#!/bin/sh\n# herbctl — the wrapper: the bun binary runs from $$HOME\n# (bun reads bunfig.toml from the cwd; session dirs inject theirs —\n# a preload line kills the compiled binary on spawn).\ncd "$$HOME" && exec "$$HOME/.local/bin/herbctl.bin" "$$@"\n' > "$(ARTIFACT)"
+# that runs the ELF from $HOME — from the submodule checkout's dist
+# artifact (stow-reachable through $HOME/.local/share/herbctl), NOT
+# from a second bin name. The stale artifact is rm'd (NEVER
+# truncating in place: the deployed name may be a hardlink to the
+# dist ELF — a bare `>` write would destroy it through the link).
+wrapper:
+	@rm -f "$(ARTIFACT)"
+	@printf '#!/bin/sh\n# herbctl — the wrapper: the bun binary runs from $$HOME\n# (bun reads bunfig.toml from the cwd; session dirs inject theirs —\n# a preload line kills the compiled binary on spawn).\ncd "$$HOME" && exec "$$HOME/.local/share/herbctl/dist/herbctl" "$$@"\n' > "$(ARTIFACT)"
 	@chmod +x "$(ARTIFACT)"
 
-link:
-	@$(ONDEPLOY) managed herbctl link
+# prune — the legacy .bin names are gone: the deployed ELF is only
+# the submodule checkout's dist artifact; any leftover
+# herbctl.bin (package-side and the deployed stow symlink) from the
+# previous scheme is removed.
+prune:
+	@rm -f "$(LINK)/herbctl.bin" "$(SYSBIN)/herbctl.bin"
 
 # ── toolchain (defer) ───────────────────────────────────────────────────
 toolchain:
@@ -133,7 +138,7 @@ toolchain:
 
 # ── the package metadata: one config item per recipe (value only!), ────
 # ── chained; the ORDER is the contract (see lib/adapters.ts) ───────────
-metadata: git_repo pkg_name methods_supported repos_pkg repos_pkg_name build_output
+metadata: git_repo pkg_name methods_supported repos_pkg repos_pkg_name
 
 git_repo:
 	@echo https://github.com/akinevz2/herbctl
@@ -149,6 +154,3 @@ repos_pkg:
 
 repos_pkg_name:
 	@echo herbctl
-
-build_output:
-	@echo dist/herbctl

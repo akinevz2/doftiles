@@ -16,7 +16,7 @@ leading directory argument or `-` (previous directory) before calling got.
 |---|---|
 | `get` or `get @` | `ls -al` the current directory |
 | `get @<file\|dir>` | open it (plus any further args) in `$EDITOR` |
-| `get <dir> [names...]` | cd into dir, `ls -al`, then `find` each name beneath it |
+| `get <mix>` | the MIXED BAG: every argument that exists as a directory is a search root (any position — the first is not special); a name prefixed `-` DISPLAYs, `@` EDITs, `+` WATCHes its found file, bare names are extra seeds with the default display. Stripped names are searched under all roots via one incremental fzf each (live over text files only, binaries excluded); then the bundle exhausts in order — watches sequentially, then printouts, then ONE editor for all @-picks — each pick preceded by cd into its containing folder + ls. Without dirs the same bundle runs directly in the cwd; @-names pass raw to that one editor (existing files/dirs open naturally, nonexistent ones as fresh files if the editor supports them). Query-grammar (`:text`, `name:pattern`) still falls back to the in-place staged search |
 | `get <file...>` | cat/bat display — only when EVERY arg is an existing path |
 | `get <queries...> <file>` | grep each query in the file, with `file:line:` prefixes |
 | `get <queries...> <dir>` | find filenames matching the queries under the dir and pick one via `fzf`, opening it in `$EDITOR` |

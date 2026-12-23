@@ -12,6 +12,15 @@
 # (the detected X server) is kept — no prompt relocation there.
 if [ -d /mnt/wslg ] && DISPLAY=:0 xdpyinfo >/dev/null 2>&1; then
     export DISPLAY=:0
+    unset WAYLAND_DISPLAY
+    # the DPI too (Weston advertises the screen's physical size — the
+    # GTK prompt would render huge/malformed without a sane Xft.dpi)
+    X_DPI=$(
+        [ -r "${HOME}/.config/doftiles.conf" ] && . "${HOME}/.config/doftiles.conf" 2>/dev/null
+        printf '%s' "${X_DPI:-96}"
+    )
+    case "$X_DPI" in ''|*[!0-9]*) X_DPI=96 ;; esac
+    echo "Xft.dpi: $X_DPI" | xrdb -override -display :0 2>/dev/null || true
 fi
 
 for c in \

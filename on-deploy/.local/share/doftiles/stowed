@@ -3,6 +3,7 @@ clipboard
 compton
 depends
 dunst
+editor
 env.d
 get
 herbctl

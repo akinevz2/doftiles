@@ -5,32 +5,47 @@
 # Plays crunchy_kick.ogg; the file is deployed by the system-theme
 # package (dots/system-theme/.local/share/sounds/) — a cross-package
 # dependency, so the player and the file are BOTH resolved at
-# invocation (paplay -> ogg123 -> ffplay) and a missing one is a silent
-# no-op — notifications must never break on hosts without audio.
-# is resolved at INVOCATION (paplay -> ogg123 -> ffplay), no stow-time
-# conditionals. With no player (or no sound server) this is a silent no-op —
+# INVOCATION (paplay -> ogg123 -> ffplay), no stow-time conditionals.
+# With no player (or no sound server) this is a silent no-op —
 # notifications must never break on hosts without audio.
 #
-# One play at a time: the flock lives on fd 9 and is held by the exec'd
-# player, so plays arriving while one is running are dropped (no overlap
-# spam for stacked/burst notifications).
+# ASYNC + DEDUP (2026-12-23): dunst runs script rules synchronously —
+# the plain exec'd player made every notification wait out the sample
+# (the arrival delay after the kick). This script therefore exits
+# immediately and the play runs DETACHED, holding the dedup lock in the
+# child: plays arriving while one is running are dropped (no overlap
+# spam for stacked/burst notifications), dunst never blocks.
 
 set -u
 
 SOUND="${HOME}/.local/share/sounds/crunchy_kick.ogg"
 [ -r "$SOUND" ] || exit 0
 
-LOCK="${XDG_RUNTIME_DIR:-/tmp}/dunst-sound.lock"
-exec 9>"$LOCK"
-flock -n 9 || exit 0
-
+# resolve the player HERE (command -v depends on this process's PATH)
+PLAYER=""
 if command -v paplay >/dev/null 2>&1; then
-    exec paplay "$SOUND"
+    PLAYER=paplay
+    PLAYER_ARGS="$SOUND"
+elif command -v ogg123 >/dev/null 2>&1; then
+    PLAYER=ogg123
+    PLAYER_ARGS="-q $SOUND"
+elif command -v ffplay >/dev/null 2>&1; then
+    PLAYER=ffplay
+    PLAYER_ARGS="-nodisp -autoexit -loglevel quiet $SOUND"
 fi
-if command -v ogg123 >/dev/null 2>&1; then
-    exec ogg123 -q "$SOUND"
-fi
-if command -v ffplay >/dev/null 2>&1; then
-    exec ffplay -nodisp -autoexit -loglevel quiet "$SOUND"
-fi
+[ -n "$PLAYER" ] || exit 0
+
+LOCK="${XDG_RUNTIME_DIR:-/tmp}/dunst-sound.lock"
+WORK=$(dirname "$SOUND")
+
+# detached play: the child takes the dedup lock (non-blocking — a
+# concurrent play drops this one) and runs the player; this process
+# returns to dunst at once. Redirects detach it from dunst's stdio so
+# the script runner does not wait on the pipe either.
+(
+    cd "$WORK" || exit 0
+    exec 9>"$LOCK" || exit 0
+    flock -n 9 || exit 0
+    exec "$PLAYER" $PLAYER_ARGS
+) </dev/null >/dev/null 2>&1 &
 exit 0

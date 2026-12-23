@@ -322,7 +322,7 @@ help:
 	@echo "      untracked/unstaged) → commit (describe, no fallback)"
 	@echo "      → make update → rebase → push + merge to main if"
 	@echo "      clean, bail if not (DEPLOY=0: no stow)"
-	@echo "  describe   propose a commit message for the STAGED changes"
+	@echo "  describe   propose a commit message (staged set; falls back to the uncommitted set — unstaged diff + untracked files)"
 	@echo "      (opencode run; read-only — commit and push yourself;"
 	@echo "      MODEL=<provider/model>, DESCRIBE_BYTES=<n>)"
 	@echo "  commit     on-deploy contribute: report + sync + publish"
@@ -1073,10 +1073,12 @@ ff-to-development:
 # commit message. READ-ONLY: stages nothing, commits nothing, pushes
 # nothing — the operator reviews, commits and pushes their branch:
 #   git add -p ...; make describe; git commit; git push -u origin <branch>
-# Nothing staged = exit 2 (the diff is the whole input). The diff is
-# capped (DESCRIBE_BYTES, default 60000) so a huge staging set still
-# fits one prompt; the reply is capped (DESCRIBE_MSG_BYTES, default
-# 4096); the model is the opencode default (MODEL=...).
+# Nothing staged = the describe input is the UNCOMMITTED SET instead —
+# the unstaged worktree diff vs HEAD plus the untracked paths (each
+# with a small text-content preview, binaries listed path-only), all
+# capped by DESCRIBE_BYTES. Still READ-ONLY: nothing is staged; the
+# banner says so. Only a COMPLETELY clean tree (index empty AND no
+# worktree/untracked changes) exits 2.
 DESCRIBE_BYTES ?= 60000
 DESCRIBE_MSG_BYTES ?= 4096
 
@@ -1092,15 +1094,30 @@ DESCRIBE_MSG_BYTES ?= 4096
 # quotes, apostrophes and literal backticks: ff-to-development bakes
 # the expansion verbatim into the single-quoted `git submodule foreach`
 # script, and the dots recipe has no quoted sanctuary for a backtick.
+# The diff itself is a variable (DESCRIBE_DIFF) with the label marker
+# (DESCRIBE_LABEL) so DESCRIBE_ALL=1 can swap the input WITHOUT
+# touching the shared expansion — the defaults keep the expansion that
+# ff-to-development bakes byte-identical to before.
 DESCRIBE_RUN = $(TIMEOUT_CMD) opencode run --agent explore $(if $(MODEL),--model $(MODEL),) \
 	"You are writing a git commit message. Below is the staged diff of the repository at $$(git rev-parse --show-toplevel). Reply with ONLY the commit message: a summary line of at most 72 characters in the imperative mood, then, only if the change needs it, a blank line and a short body explaining what changed and why. No markdown code fences, no preamble, no explanation of your process. If the diff is truncated, describe what is shown." \
 	"STAGED DIFF:" "$$(git diff --cached | head -c $(DESCRIBE_BYTES))" \
 	| grep -v "^$$(printf "\140\140\140")"
 
 describe:
-	@git diff --cached --quiet && { \
-		echo "describe: nothing staged — stage the changes first (git add -p)" >&2; exit 2; }; \
-	$(DESCRIBE_RUN) | head -c $(DESCRIBE_MSG_BYTES)
+	@if git diff --cached --quiet; then \
+		if git diff --quiet && [ -z "$$(git ls-files -o --exclude-standard | head -1)" ]; then \
+			echo "describe: nothing to describe — index empty and worktree clean" >&2; \
+			exit 2; \
+		fi; \
+		echo "describe: nothing staged — describing the UNCOMMITTED set (unstaged diff + untracked files); stage for the focused view" >&2; \
+		$(TIMEOUT_CMD) opencode run --agent explore $(if $(MODEL),--model $(MODEL),) \
+		"You are writing a git commit message. Below is the UNCOMMITTED diff of the repository at $$(git rev-parse --show-toplevel): the unstaged worktree diff against HEAD, then the untracked paths, each with a short content preview. Reply with ONLY the commit message: a summary line of at most 72 characters in the imperative mood, then, only if the change needs it, a blank line and a short body explaining what changed and why. No markdown code fences, no preamble, no explanation of your process. If the diff is truncated, describe what is shown." \
+		"UNCOMMITTED DIFF:" \
+		"$$( { git diff | head -c $(DESCRIBE_BYTES); u=$$(git ls-files -o --exclude-standard | head -c 200000); if [ -n "$$u" ]; then echo; echo UNTRACKED FILES:; for f in $$u; do [ -f "$$f" ] || continue; echo "--- untracked: $$f"; if [ -s "$$f" ] && head -c 300 "$$f" | grep -qI .; then head -c 2000 "$$f"; else echo '(empty or binary)'; fi; done; fi; } | head -c $(DESCRIBE_BYTES) )" \
+		| grep -v "^$$(printf "\140\140\140")" | head -c $(DESCRIBE_MSG_BYTES); \
+	else \
+		$(DESCRIBE_RUN) | head -c $(DESCRIBE_MSG_BYTES); \
+	fi
 
 # commit — the push-side delegate: on-deploy contribute (DEPRECATED by
 # the origin-sync routing rule — plain git is the routing until its
