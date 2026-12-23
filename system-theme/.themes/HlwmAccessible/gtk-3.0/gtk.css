@@ -38,13 +38,15 @@
  * palette ON TOP of the Adwaita dark base instead. */
 @import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
 
-@define-color bg_color #333333;             /* primary dark background */
+@define-color bg_color #2C001E;             /* WINDOW background: the royal purple (aubergine) */
 @define-color fg_color #EEEEEE;
-@define-color base_color #2B2B2B;           /* entries/views: deeper than bg */
+@define-color component_bg_color #333333;   /* element/component backgrounds */
+@define-color focused_fg_color #FFFFFF;     /* the focused element text */
+@define-color base_color #333333;           /* entries/views surface (= component bg) */
 @define-color text_color #EEEEEE;
 @define-color selected_bg_color #FEEF69;    /* hlwm gold: THE highlight */
 @define-color selected_fg_color #1A1A1A;    /* ink on gold (14.72:1) */
-@define-color secondary_bg_color #2C001E;   /* hlwm aubergine: secondary fill */
+@define-color secondary_bg_color #2C001E;   /* pressed/active fills: the purple again */
 @define-color accent_color #FEEF69;         /* hlwm gold: accents + urgency */
 @define-color urgency_color #FEEF69;        /* hlwm gold: THE accent (accent doctrine, 2026-12-23) */
 @define-color headerbar_bg_color #333333;
@@ -54,9 +56,9 @@
 @define-color warning_color #FEEF69;        /* urgency/warning AS TEXT + accents: the gold */
 @define-color warn_bg_color #A55EEA;        /* magenta: BACKGROUND/HIGHLIGHT role only (the dunst critical frame, washes) — never the accent */
 @define-color success_color #FEEF69;        /* warm-only: collapses onto gold */
-@define-color unfocused_bg_color #333333;
+@define-color unfocused_bg_color #2C001E;
 @define-color unfocused_fg_color #B8B8B8;   /* 6.37:1 on #333333 */
-@define-color tooltip_bg_color #2B2B2B;
+@define-color tooltip_bg_color #333333;
 @define-color tooltip_fg_color #EEEEEE;
 @define-color outline_color @selected_bg_color;
 
@@ -85,7 +87,7 @@
 @define-color wm_title @fg_color;
 @define-color wm_unfocused_title @unfocused_fg_color;
 @define-color content_view_bg @base_color;
-@define-color text_view_bg #241119;         /* deep aubergine (derived) */
+@define-color text_view_bg #333333;         /* deep aubergine (derived) */
 
 /*= KEYBOARD FOCUS — the primary accessibility contract =*/
 /* the gold outline is the FOCUS-TRAVERSAL indicator and nothing else:
@@ -103,7 +105,7 @@
 
 /*= WINDOW =*/
 window {
-  background-color: @bg_color;
+  background-color: @bg_color;   /* the royal purple */
   color: @fg_color;
 }
 
@@ -127,10 +129,10 @@ headerbar button {
 
 /*= BUTTON =*/
 button {
-  background-color: @bg_color;
+  background-color: @component_bg_color;
   color: @fg_color;
   border: 1px solid @borders_color;
-  border-radius: 4px;
+  border-radius: 0px;
   padding: 9px 16px;
   min-height: 22px;      /* + padding = 40px target height */
   min-width: 20px;
@@ -144,6 +146,9 @@ button:active {
   background-color: @secondary_bg_color;   /* aubergine secondary background */
   color: @fg_color;                        /* 16.08:1 on #2C001E */
   border-color: @borders_color;
+}
+*:focus {
+  color: @focused_fg_color;   /* focused foreground: #FFFFFF */
 }
 button:disabled {
   color: #B8B8B8;
@@ -185,7 +190,7 @@ entry {
   background-color: @base_color;
   color: @text_color;
   border: 1px solid @borders_color;
-  border-radius: 4px;
+  border-radius: 0px;
   padding: 9px 12px;
   min-height: 22px;      /* 40px total */
   caret-color: @fg_color;
@@ -215,14 +220,14 @@ combobox button {
 }
 combobox menu,
 combobox popover {
-  background-color: @bg_color;
+  background-color: @component_bg_color;
   color: @fg_color;
 }
 
 /*= MENUS =*/
 menu,
 .menu {
-  background-color: @bg_color;
+  background-color: @component_bg_color;
   color: @fg_color;
   border: 1px solid @borders_color;
   padding: 3px;
@@ -244,12 +249,12 @@ menu item:disabled {
 
 /*= SCROLLBAR =*/
 scrollbar {
-  background-color: @bg_color;
+  background-color: @component_bg_color;
 }
 scrollbar slider {
   background-color: #8A8A8A;  /* neutral, 3.66:1 vs bg — clears the 3:1 UI rule */
   border: 1px solid @borders_color;
-  border-radius: 4px;
+  border-radius: 0px;
   min-width: 12px;       /* wide, visible targets */
   min-height: 28px;
 }
@@ -300,12 +305,12 @@ radio:checked {
 progressbar trough {
   background-color: @base_color;
   border: 1px solid @borders_color;
-  border-radius: 3px;
+  border-radius: 0px;
   min-height: 10px;
 }
 progressbar progress {
   background-color: @selected_bg_color;  /* gold fill = the highlight */
-  border-radius: 2px;
+  border-radius: 0px;
 }
 
 /*= SWITCH =*/
@@ -328,7 +333,7 @@ switch slider {
 /*= DIALOGS / ACTION AREAS =*/
 dialog,
 .dialog {
-  background-color: @bg_color;
+  background-color: @component_bg_color;
   color: @fg_color;
 }
 dialog .dialog-action-area button,
@@ -342,7 +347,7 @@ tooltip {
   background-color: @tooltip_bg_color;
   color: @tooltip_fg_color;
   border: 1px solid @accent_color;        /* gold border accent */
-  border-radius: 4px;
+  border-radius: 0px;
   padding: 5px 8px;
 }
 
