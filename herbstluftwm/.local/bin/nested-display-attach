@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# nested-display-attach — the RANDR-EVENT waiter for the readiness gate
+# (nested-display-ready.service ExecStart). 2026-12-23: replaces every
+# timed/polling mechanism — the RandR stream is the real event.
+#
+# Order matters (the 45s-timeout lesson, 2026-12-23):
+#   1. SUBSCRIBE FIRST: xev's RandR stream is opened before anything is
+#      set — the deferred mode-application lands ~seconds later, and an
+#      event that fires during the subscription window is LOST to a
+#      late subscriber.
+#   2. ONE arm: the wanted RandR mode is set exactly once (deferred by
+#      the WSLg RDP proxy until the placeholder attaches).
+#   3. The event stream (read from a FIFO, blocking — no sleeps) drives
+#      one idempotent apply per event; the applied mode fires the NEXT
+#      event, which is the one that verifies.
+#   4. Matched: exit 0 (the gate releases herbst).
+#
+# Timeout protection lives OUTSIDE: TimeoutStartSec on the gate unit;
+# on it the session starts ungated (wrong size beats no session).
+set -u
+DISPLAY=:1
+export DISPLAY
+unset WAYLAND_DISPLAY
+
+WANT="${NESTED_DISPLAY_WANTED:-}"
+if [ -z "$WANT" ]; then
+    # no pin (interop dead at pin time): ONE fresh query, once
+    "$HOME/.local/bin/nested-display-apply" >/dev/null 2>&1
+    WANT=$(xdpyinfo 2>/dev/null | grep -F "dimensions:" | grep -o "[0-9]*x[0-9]*" | head -1)
+    # an unpinned root cannot be verified against anything: release the
+    # gate rather than hold the session hostage on a guess
+    [ -n "$WANT" ] || { echo "nested-display-attach: no wanted size pinned — releasing the gate" >&2; exit 0; }
+fi
+
+FIFO=$(mktemp -u)/fifo
+mkfifo -m 600 "$FIFO" 2>/dev/null || { FIFO="/tmp/nested-attach-fifo.$$"; mkfifo -m 600 "$FIFO"; }
+trap 'rm -f "$FIFO"; pkill -P $$ xev 2>/dev/null' EXIT
+
+# 1. SUBSCRIBE — the stream opens BEFORE the arm
+env DISPLAY=:1 xev -root -event randr > "$FIFO" < /dev/null &
+xev_pid=$!
+sleep 0.1   # only the stream-open latency, not a settle wait
+
+# 2. THE ARM (once)
+xrandr --output XWAYLAND0 --mode "$WANT" >/dev/null 2>&1 || true
+
+matched() { [ "$(xdpyinfo 2>/dev/null | grep -F dimensions: | grep -o '[0-9]*x[0-9]*' | head -1)" = "$WANT" ]; }
+if matched; then
+    herbstclient detect_monitors >/dev/null 2>&1 || true
+    echo "nested-display-attach: settled $WANT (already attached)"
+    exit 0
+fi
+
+# 3. THE EVENT LOOP — each line is a real RandR event
+exec 3< "$FIFO"
+while read -r _line <&3; do
+    "$HOME/.local/bin/nested-display-apply" >/dev/null 2>&1
+    if matched; then
+        herbstclient detect_monitors >/dev/null 2>&1 || true
+        echo "nested-display-attach: settled $WANT (RandR event)"
+        exit 0
+    fi
+done
+
+matched && exit 0
+exit 1

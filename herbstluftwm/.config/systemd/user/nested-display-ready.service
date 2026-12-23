@@ -7,21 +7,9 @@
 #
 #   xwayland (starts, env pin) → THIS gate settles on :1 → herbst & co
 #
-# The gate is a oneshot probe with Restart=on-failure: the retry loop IS
-# the wait (the check-x-server wait-for-X pattern) — systemd is the
-# poll engine, the probe itself is a single verify (`nested-display-init
-# --probe`): no script sleeps, NO RandR sets (a set during the
-# unattached- placeholder phase makes weston re-create the RDP window —
-# one full-screen flash each; the phase settles NATURALLY in 5-15s).
-#
-# Failure doctrine, a layer up: the gate is Wants= (pull) + After=
-# (order) from herbst.service, NOT Requires= — if the placeholder never
-# settles (StartLimitBurst = 30 x 1s), the session DARKENS to "wrong
-# size beats no session" and the gate keeps the failure visible; the
-# interactive rescue stays hc_detect-resolution --apply. No
-# RemainAfterExit: the one-shot completes to inactive so every fresh
-# xwayland start re-probes the re-born placeholder (which re-opens at
-# WSLg's fixed 640x480 — WSLg's floor).
+# The gate is an EVENT WAITER (no retries — the RandR stream and the
+# TimeoutStartSec are the only mechanics; see [Service]).
+
 #
 # The rapid-flash floor is weston's own placeholder re-render while
 # unattached (verified 2026-12-23: it strobes at ~0.5s during the whole
@@ -36,8 +24,10 @@ Requisite=xwayland.service
 
 [Service]
 Type=oneshot
-Restart=on-failure
-RestartSec=1
-StartLimitIntervalSec=60
-StartLimitBurst=30
-ExecStart=%h/.local/bin/nested-display-init --probe
+# EVENT-DRIVEN (2026-12-23): no re-arm cadence, no retries — the waiter
+# arms the mode ONCE, then blocks on the REAL RandR events until the
+# placeholder attachment settles the root. The timeout is the only
+# timed thing: on it systemd kills the waiter, the gate fails, and the
+# session starts ungated (wrong size beats no session).
+TimeoutStartSec=45
+ExecStart=%h/.local/bin/nested-display-attach

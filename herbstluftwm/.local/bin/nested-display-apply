@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# nested-display-apply — ONE apply, NO loops (2026-12-23): read the
+# wanted size (the manager env pin from nested-display-pin, or a fresh
+# interop query when unset) and issue the RandR set exactly once.
+# Consumers: the herbstluftwm session at launch (autostart.d/50), and
+# the readiness gate after a RandR event. Idempotent: a matched root
+# is a no-op. Fail-soft: every exit path is 0 — a session at the wrong
+# size beats no session.
+
+set -u
+DISPLAY=${DISPLAY:-:1}
+export DISPLAY
+unset WAYLAND_DISPLAY
+
+WANT="${NESTED_DISPLAY_WANTED:-}"
+if [ -z "$WANT" ]; then
+    PS=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
+    if [ -x "$PS" ]; then
+        WANT=$(timeout 10 "$PS" -NoProfile -NonInteractive -Command \
+            "Add-Type -AssemblyName System.Windows.Forms; \
+             \$b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; \
+             Write-Output (\$b.Width.ToString() + 'x' + \$b.Height.ToString())" \
+            2>/dev/null | tr -d "\r")
+    fi
+fi
+case "$WANT" in
+    ''|*[!0-9x]*) echo "nested-display-apply: no wanted size — nothing applied" >&2; exit 0 ;;
+esac
+
+got=$(xdpyinfo 2>/dev/null | grep -F "dimensions:" | grep -o "[0-9]*x[0-9]*" | head -1)
+if [ "$got" = "$WANT" ]; then
+    herbstclient detect_monitors >/dev/null 2>&1 || true
+    echo "nested-display-apply: root already $WANT (no set issued)"
+    exit 0
+fi
+
+xrandr --output XWAYLAND0 --mode "$WANT" >/dev/null 2>&1 || true
+herbstclient detect_monitors >/dev/null 2>&1 || true
+echo "nested-display-apply: set $WANT (root was ${got:-none})"
+exit 0

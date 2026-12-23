@@ -31,6 +31,9 @@ ExecStart=/usr/bin/Xwayland -fullscreen :1
 # re-creates the RDP window, 2026-12-23), so this unit only pins the env
 # and lets the natural settle (5-15s) happen behind the gate.
 ExecStartPost=/bin/sh -c 'systemctl --user set-environment DISPLAY=:1 PULSE_SERVER=unix:/mnt/wslg/PulseServer'
+# AND pin the wanted size ONCE (nested-display-pin — one interop query,
+# no waits): the gate's event waiter + the launch apply read it hereafter
+ExecStartPost=%h/.local/bin/nested-display-pin
 
 [Install]
 WantedBy=default.target

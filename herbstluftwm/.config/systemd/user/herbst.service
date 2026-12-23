@@ -35,11 +35,11 @@ TimeoutStartSec=10
 Environment=XDG_SESSION_TYPE=x11
 UnsetEnvironment=WAYLAND_DISPLAY
 ExecStart=/usr/bin/herbstluftwm
-# sizing + env pin AFTER the WM is up (see nested-display-init)
-# ExecStartPost note: nested-display-init is NOT run here — the ready
-# gate above verifies the settle before the WM starts (its probe success
-# does the monitors resync + env pin); the standalone script stays for
-# interactive rescue (hc_detect-resolution --apply / manual runs).
+# sizing + env pin AFTER the WM is up (see nested-display-pin/wait/apply)
+# ExecStartPost note: nested-display-init was RETIRED (the event-wait
+# design replaced it); the readiness gate (nested-display-attach) verifies
+# the settle before the WM starts; the interactive rescue stays
+# hc_detect-resolution --apply / manual runs.
 ExecStartPost=/bin/sh -c 'systemctl --user set-environment GDK_BACKEND=x11 || true'
 # NO automatic restart (session doctrine, 2026-12): the WM is not
 # relaunched on exit — when the X server goes away (the Xwayland window
