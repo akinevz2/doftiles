@@ -129,6 +129,14 @@ button:active {
 *:focus {
   color: @focused_fg_color;   /* focused foreground: #FFFFFF */
 }
+
+/* SELECTION BEATS THE FOCUS FOREGROUND: highlighted text on the gold
+   background ALWAYS renders the ink — the focused-white must not leak
+   into the highlight (the file-manager rows lost their selection ink
+   to it) */
+*:selected {
+  color: @selected_fg_color;
+}
 button:disabled {
   color: #B8B8B8;
   border-color: #555555;
