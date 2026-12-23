@@ -1,19 +1,58 @@
 #!/usr/bin/env bash
-# code — ONE `code` command for every install shape this session may have:
+# code — `code` for the herbst session. Priority: the WINDOWS VSCode GUI
+# (2026-12-23 rework), the vscode-server CLI demoted to a fallback.
 #
-#   1. the WSL vscode-server CLI (the interop route, no Windows PATH
-#      needed): the WSL remote forwards files into the running WINDOWS
-#      VSCode window — the Windows install is reachable from hlwm as a
-#      plain `code <file>` spawn, WSL paths natively
-#   2. a native `code` on PATH (a Linux VSCode install)
+# WHY the reorder: the vscode-server `code-server` CLI runs a SERVER —
+# without a Windows client connected it just "runs the backend" and
+# opens nothing (the operator's 2026-12-23 report). The Windows Code.exe
+# launched DIRECTLY (interop, not through cmd.exe) carries a single-
+# instance protocol: paths handed to it open in the running Windows
+# window, or spawn one. Args: WSL paths translate to \\wsl.localhost UNC
+# (wslpath -w); flags pass through untouched.
 #
-# When no server is connected yet (the Windows client never opened the
-# WSL remote), the code-server CLI still installs/serves but cannot pop
-# a GUI — the session's first connection happens once the Windows side
-# opens any folder in the WSL remote; afterwards every `code` call
-# lands there. The server's bootstrap EULA is accepted non-
-# interactively here: a headless spawn must not block on that prompt.
+# Fallbacks remain for non-WSL machines: the vscode-server CLI, then a
+# native `code` on PATH.
+
+set -u
+
+# ── translate args: WSL paths → Windows UNC; flags stay as-is ──
+args=()
+cwd_win=""
+for a in "$@"; do
+    case "$a" in
+        -*) args+=("$a") ;;
+        /*)
+            [ -e "$a" ] || { args+=("$a"); continue; }
+            win=$(wslpath -w "$a") || { args+=("$a"); continue; }
+            args+=("$win")
+            ;;
+        *)
+            if [ -x "$a" ] || [ -e "$a" ]; then
+                win=$(wslpath -w "$a") && { args+=("$win"); continue; }
+            fi
+            args+=("$a")
+            ;;
+    esac
+done
+
+# ── 1. the Windows GUI (interop) ──
+for exe in \
+    "/mnt/c/Program Files/Microsoft VS Code/Code.exe" \
+    /mnt/c/Users/*/AppData/Local/Programs/Microsoft\ VS\ Code/Code.exe; do
+    [ -x "$exe" ] || continue
+    if [ ${#args[@]} -eq 0 ]; then
+        exec "$exe"
+    fi
+    # `-r` (reuse): the first file lands in the ACTIVE window; no flag at
+    # all would do the same, `-r` makes it explicit against Electron's
+    # last-instance semantics
+    exec "$exe" -r "${args[@]}"
+done
+
+# ── 2. the vscode-server CLI (a connected WSL remote) ──
 for c in "$HOME"/.vscode-server/bin/*/bin/code-server; do
     [ -x "$c" ] && exec "$c" --accept-server-license-terms "$@"
 done
+
+# ── 3. a native code on PATH (a Linux install) ──
 exec code "$@"
