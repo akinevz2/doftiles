@@ -3,6 +3,17 @@
 # install the binary OUTSIDE PATH (/usr/lib/...), so the resolver's
 # command -v check cannot see it; this stowed wrapper is the PATH-stable
 # binary the session depends on (distro-version agnostic).
+#
+# DISPLAY routing (2026-12-23): UNDER WSLg the authentication dialog
+# runs on Weston's own X server (:0) — it floats in the WINDOWS session,
+# visible even when the nested :1 desktop is busy; a stale :1 (the WM
+# dead, a failed probe) must not swallow an auth prompt. On a REAL
+# system, /mnt/wslg does not exist: the inherited manager DISPLAY
+# (the detected X server) is kept — no prompt relocation there.
+if [ -d /mnt/wslg ] && DISPLAY=:0 xdpyinfo >/dev/null 2>&1; then
+    export DISPLAY=:0
+fi
+
 for c in \
     /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 \
     /usr/lib/x86_64-linux-gnu/libexec/polkit-kde-authentication-agent-1 \

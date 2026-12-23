@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# code — ONE `code` command for every install shape this session may have:
+#
+#   1. the WSL vscode-server CLI (the interop route, no Windows PATH
+#      needed): the WSL remote forwards files into the running WINDOWS
+#      VSCode window — the Windows install is reachable from hlwm as a
+#      plain `code <file>` spawn, WSL paths natively
+#   2. a native `code` on PATH (a Linux VSCode install)
+#
+# When no server is connected yet (the Windows client never opened the
+# WSL remote), the code-server CLI still installs/serves but cannot pop
+# a GUI — the session's first connection happens once the Windows side
+# opens any folder in the WSL remote; afterwards every `code` call
+# lands there. The server's bootstrap EULA is accepted non-
+# interactively here: a headless spawn must not block on that prompt.
+for c in "$HOME"/.vscode-server/bin/*/bin/code-server; do
+    [ -x "$c" ] && exec "$c" --accept-server-license-terms "$@"
+done
+exec code "$@"
