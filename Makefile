@@ -841,7 +841,13 @@ services-headless-drop:
 #     documentation, the unit graph is law) → one teardown window.
 #   - herbst separately via try-reload-or-restart: an active WM takes
 #     the ExecReload path (no WM restart, no window remap).
-RESTART_UNITS := $(filter-out herbst,$(SVC_UNITS)) compton
+# compton is NOT in RESTART_UNITS (2026-12-23): the compositor unit
+# carries ConditionPathExists=!/mnt/wslg (no compositor is feasible on
+# the WSLg Xwayland — see compton.conf's verdict block), and systemd
+# RESTARTS fail loudly on a condition that skips the unit. The
+# condition-true machines restart it at boot (default.target), and the
+# compton.service unit itself reloads through the services.depends flow.
+RESTART_UNITS := $(filter-out herbst,$(SVC_UNITS))
 
 restart: stow-packages
 	@systemctl --user daemon-reload

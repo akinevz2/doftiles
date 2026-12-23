@@ -1,5 +1,15 @@
 [Unit]
 Description=compton compositor (X11 session)
+# WSLg VERDICT (2026-12-23, the full A/B ladder — none / xrender-null /
+# glx-fade-d3d12 / glx-fade-llvmpipe): NO X compositor is feasible on
+# the WSLg Xwayland today. The bare-X baseline ran clean; xrender added
+# focus-transition artifacts; GLX (EVERY driver — hardware and
+# llvmpipe) swapped color channels (the gold #FEEF69 read as cyan: the
+# GLX visual disagrees with the WSLg framebuffer) and dropped repaints
+# wholesale. This condition keeps the unit alive ONLY on real machines:
+# a machine with /mnt/wslg skips the unit (systemd never runs
+# ExecStart); the WSLg session runs bare X with NO compositor.
+ConditionPathExists=!/mnt/wslg
 After=check-x-server.service herbst.service
 Requires=check-x-server.service
 Requires=basic.target
