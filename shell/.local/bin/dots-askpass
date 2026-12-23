@@ -22,6 +22,12 @@ DISPLAY_OK() { DISPLAY="$1" timeout 2 xdpyinfo >/dev/null 2>&1; }
 if [ -d /mnt/wslg ] && DISPLAY_OK ":0"; then
     export DISPLAY=:0
     unset WAYLAND_DISPLAY
+    # sudo strips the caller's env (env_reset) — pin the theme + config
+    # root explicitly or the dialog renders bare Adwaita: the polkit
+    # agent (themed, via the same ini) keeps its env, sudo-spawned
+    # children do not (verified 2026-12-23, "sudo su" prompt)
+    export XDG_CONFIG_HOME="$HOME/.config"
+    export GTK_THEME="${GTK_THEME:-HlwmAccessible}"
     if command -v zenity >/dev/null 2>&1; then
         exec zenity --password --title="Authentication required" --text="$PROMPT:" 2>/dev/null
     fi

@@ -17,10 +17,20 @@ publishes `.themes/HlwmAccessible/` into `$HOME/.themes/`.
 | `theme.active.outer_color` | `#feef69` | `selected_bg_color` | focused border gold → accent/focus |
 | `titles.theme` `theme.title_color` | `#eeeeee` | `fg_color` | title text → all primary text |
 | `theme.urgent.title_color` | `#eb4d4b` | `error_color` | urgent red → errors, destructive |
-| `theme.urgent.outer_color` | `#a55eea` | `warning_color` | urgent magenta → warnings |
 | (derived, base darkened) | `#241119` | `base_color` | entries/views |
 | (derived green, dark-bg tuned) | `#6fdd8b` | `success_color` | no hlwm counterpart; token required |
 | (derived ink on gold) | `#1a1a1a` | `selected_fg_color` | text on gold accent |
+
+### The accent doctrine (2026-12-23, user decision)
+
+`#FEEF69` (the gold) is **the only accent**: selection, focus outlines,
+urgency text/borders, every attention cue. `#A55EEA` (the magenta,
+`theme.urgent.outer_color`) demotes to the **background/highlight role**
+— surfaces, washes and the dunst **critical** frame — never the accent.
+The session members riding this palette: `zenity`/polkit-gnome dialogs
+(the authentication surfaces), **dunst** (baseline white text + gold
+frame; critical gold text on the magenta frame), the **dots-askpass**
+sudo prompt, and gdebi.
 
 Derived colors stay within the hlwm hue family (dark aubergine depths,
 high-contrast inks) and were tuned until every pair cleared WCAG.
