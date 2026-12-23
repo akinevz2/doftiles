@@ -48,8 +48,8 @@ case $chosen in
     $files)
 		if [[ -f /usr/bin/thunar ]]; then
 			thunar &
-		elif [[ -f /usr/bin/pcmanfm ]]; then
-			pcmanfm &
+		elif [[ -f /usr/bin/nemo ]]; then
+			nemo &
 		else
 			msg "No suitable file manager found!"
 		fi

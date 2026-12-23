@@ -1,19 +1,21 @@
 #!/usr/bin/env bash
-# hc_filemanager — launch the PCManFM file manager, detached via
-# `herbstclient spawn`. PCManFM reuses its daemon process when one is
-# running, so repeated calls open windows without stacking copies.
+# hc_filemanager — launch the NEMO file manager, detached via
+# `herbstclient spawn`. (Was PCManFM, replaced 2026-12-23: same GTK3
+# themability — HlwmAccessible rides it — with a maintained base.)
+# Nemo reuses its running instance over D-Bus, so repeated calls open
+# windows without stacking copies.
 
 set -euo pipefail
 
 case "${1:-}" in
 	-h|--help)
-		echo "usage: hc_filemanager [-h|--help] [dir]   — launch PCManFM (file manager)"
+		echo "usage: hc_filemanager [-h|--help] [dir]   — launch NEMO (file manager)"
 		exit 0
 		;;
 esac
 
-if ! command -v pcmanfm >/dev/null 2>&1; then
-	echo "hc_filemanager: pcmanfm not found in PATH (wm.depends: make add-packages)" >&2
+if ! command -v nemo >/dev/null 2>&1; then
+	echo "hc_filemanager: nemo not found in PATH (wm.depends: make add-packages)" >&2
 	exit 1
 fi
 
@@ -22,5 +24,4 @@ fi
 # a caller that carries WAYLAND_DISPLAY (a snap browser's xdg-open)
 # would otherwise make GTK render on WSLg's Weston, off the session.
 hc() { herbstclient "$@"; }
-hc spawn env -u WAYLAND_DISPLAY GDK_BACKEND=x11 pcmanfm "$@"
-disown
+hc spawn env -u WAYLAND_DISPLAY GDK_BACKEND=x11 nemo "$@"

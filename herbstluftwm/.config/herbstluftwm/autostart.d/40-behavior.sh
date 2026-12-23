@@ -1,0 +1,40 @@
+# behavior.sh — the WM behavior settings, tag semantics and the app
+# RULES. Runs after the keybind fragments; `unlock` stays in the
+# SERVICES fragment (it is the last thing the panel/session chain
+# needs).
+
+### TAGS ###
+herb set swap_monitors_to_get_tag 0
+
+# start with ONE tag (the stock "default"); further tags appear on
+# demand (app rules, the create-a-tag palette, or use_index --reserve flows)
+
+# WM BEHAVIOR
+herb set snap_distance 10
+herb set snap_gap 5
+
+herb set mouse_recenter_gap 5
+herb set focus_follows_mouse off
+herb set focus_stealing_prevention on
+herb set focus_crosses_monitor_boundaries off
+herb set gapless_grid on
+herb set pseudotile_center_threshold 25
+herb set update_dragged_clients off
+
+# RULES
+herb unrule -F
+herb rule focus=on
+herb rule windowtype~'_NET_WM_WINDOW_TYPE_(DIALOG|UTILITY|SPLASH)' floating=on
+herb rule class~'[Yy]ad' floating=on
+herb rule windowtype='_NET_WM_WINDOW_TYPE_DIALOG' focus=on
+herb rule windowtype~'_NET_WM_WINDOW_TYPE_(NOTIFICATION|DOCK|DESKTOP)' manage=off focus=off
+
+herb rule class='pavucontrol' tag=volume
+herb rule class='pulsemixer' tag=volume
+herb rule class='Nemo' tag=files
+herb rule class='spotify' tag=music
+herb rule class='firefox' windowtype='_NET_WM_WINDOW_TYPE_NORMAL' tag=browser
+herb rule title='Task Manager' tag=task
+herb rule title='Config Manager' tag=config
+
+herb set default_frame_layout grid

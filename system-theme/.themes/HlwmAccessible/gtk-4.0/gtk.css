@@ -362,3 +362,21 @@ window.urgent,
 window.urgency {
   border: 2px solid @urgency_color;
 }
+
+/*= FILE-VIEW SURFACES (the "text on a purple terminal" illusion, =*/
+/*= 2026-12-23): nemo's icon/browser/list views take the WINDOW    =*/
+/*= aubergine so the desktop and the file views read as one plain- =*/
+/*= text terminal; INPUT components keep #333333 from the color    =*/
+/*= contract above.                                                =*/
+iconview,
+treeview,
+textview,
+textview text,
+.file view,
+.sidebar,
+NemoWindow {
+  background-color: @bg_color;
+}
+treeview {
+  background-color: @bg_color;
+}

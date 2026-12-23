@@ -52,6 +52,8 @@ case "$BINARY_NAME" in
     # would miss it entirely without this entry (the manual
     # policykit-1-gnome install the operator used to do)
     polkit-agent) BINARY_NAME="policykit-1-gnome" ;;
+    nemo) BINARY_NAME="nemo" ;;
+    pulsemixer) BINARY_NAME="pulsemixer" ;;
     polkit-gnome-authentication-agent-1) BINARY_NAME="policykit-1-gnome" ;;
     # the hc_silly-window sandbox stack (2026-12-10): the search
     # heuristic's first hits are wrong for both (python test packages
