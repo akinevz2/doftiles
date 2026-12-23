@@ -18,7 +18,7 @@ UnsetEnvironment=WAYLAND_DISPLAY
 # window closed from the Windows desktop) the whole session ends with
 # it instead of respawning against a dead display. BindsTo=herbst takes
 # compton down with the WM (that binding is intentional).
-ExecStart=/usr/bin/compton
+ExecStart=/usr/bin/picom --config %h/.config/compton/compton.conf
 
 [Install]
 WantedBy=default.target

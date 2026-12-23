@@ -1,4 +1,4 @@
-herbstluftwm herbstclient polyframes polybar rofi hsetroot dunst notify-send jq rg fzf gh batcat btop gdebi paplay dclock xclip pulsemixer nemo polkit-agent Xwayland Xvfb podman
+herbstluftwm herbstclient polyframes polybar rofi hsetroot dunst notify-send jq rg fzf gh batcat btop gdebi paplay dclock xclip pulsemixer nemo picom polkit-agent Xwayland Xvfb podman
 
 # the hc_silly-window sandbox: a dwm instance inside an hlwm frame —
 # Xvfb sized by the focused frame, dwm, x11vnc, the viewer window,
