@@ -22,12 +22,12 @@
  *   counterpart.
  *
  * Accessibility doctrine (utmost importance — keyboard-first):
- *   - every interactive widget gets a 3px #FEEF69 :focus outline
- *     (10.69:1 on #333333 — far beyond the 3:1 UI contrast rule), so
- *     keyboard focus is ALWAYS unmistakable;
- *   - touch/keyboard targets sized for alacritty's 16.0 pt font
- *     (~21 px line height): buttons/entries min-height 36px,
- *     menu rows 32px, all paddings generous;
+ *   - every interactive widget gets a 3px #FEEF69 focus outline —
+ *     FOCUS-GATED (2026-12-23): the gold border IS the traversal
+ *     indication and appears on focused/focus-visible widgets only;
+ *     decorative strokes (headerbar strips, hover borders) are neutral;
+ *   - touch/keyboard targets sized for alacritty's 16.0 pt font:
+ *     buttons/entries ~40px, menu rows ~38px, paddings generous;
  *   - every text/background pair >= 4.5:1, borders >= 3:1 (README table).
  * Keep gtk-4.0/gtk.css in sync — this file is the canonical copy.
  */
@@ -88,9 +88,12 @@
 @define-color text_view_bg #241119;         /* deep aubergine (derived) */
 
 /*= KEYBOARD FOCUS — the primary accessibility contract =*/
-/* 3px gold outline, offset so it never overlaps the widget fill;
- * dashed for GTK3 widgets that ignore :focus-visible distinction. */
-* {
+/* the gold outline is the FOCUS-TRAVERSAL indicator and nothing else:
+ * gated to focus (:focus-visible for keyboard traversal, the :focus
+ * twin covers what GTK3 misses). Decorative strokes — headerbar strips,
+ * hover borders — are NEUTRAL now: gold borders mean "focusable and
+ * focused" only (2026-12-23 user decision). */
+*:focus-visible {
   outline-color: @selected_bg_color;
   outline-style: solid;
   outline-width: 3px;
@@ -109,9 +112,9 @@ headerbar,
 .titlebar {
   background-color: @headerbar_bg_color;
   color: @headerbar_fg_color;
-  border-bottom: 2px solid @selected_bg_color; /* gold default highlight */
-  min-height: 38px;
-  padding: 0 6px;
+  border-bottom: 2px solid @borders_color;      /* neutral stroke; gold = focus only */
+  min-height: 40px;
+  padding: 0 10px;
 }
 headerbar:backdrop {
   color: @unfocused_fg_color;
@@ -128,13 +131,13 @@ button {
   color: @fg_color;
   border: 1px solid @borders_color;
   border-radius: 4px;
-  padding: 7px 14px;
-  min-height: 22px;      /* + padding = 36px target height */
+  padding: 9px 16px;
+  min-height: 22px;      /* + padding = 40px target height */
   min-width: 20px;
   font-weight: 500;
 }
 button:hover {
-  border-color: @selected_bg_color;
+  border-color: #555555;
   background-color: #404040;
 }
 button:active {
@@ -183,8 +186,8 @@ entry {
   color: @text_color;
   border: 1px solid @borders_color;
   border-radius: 4px;
-  padding: 7px 10px;
-  min-height: 22px;      /* 36px total */
+  padding: 9px 12px;
+  min-height: 22px;      /* 40px total */
   caret-color: @fg_color;
 }
 entry:focus,
@@ -207,7 +210,7 @@ entry image {
 
 /*= COMBOBOX =*/
 combobox button {
-  padding: 7px 10px;
+  padding: 9px 12px;
   min-height: 22px;
 }
 combobox menu,
@@ -226,13 +229,13 @@ menu,
 }
 menu item,
 .menuitem {
-  padding: 7px 12px;
-  min-height: 18px;      /* 32px row */
+  padding: 9px 14px;
+  min-height: 18px;      /* 38px row */
   color: @fg_color;
 }
 menu item:hover,
 menu item:active {
-  background-color: @selected_bg_color;   /* gold default highlight */
+  background-color: @selected_bg_color;   /* gold SELECTION fill (menu pick) */
   color: @selected_fg_color;
 }
 menu item:disabled {
@@ -262,7 +265,7 @@ scrollbar slider:active {
 checkbutton,
 radiobutton {
   color: @fg_color;
-  padding: 4px;
+  padding: 6px;
 }
 checkbutton label,
 radiobutton label {
@@ -330,8 +333,8 @@ dialog,
 }
 dialog .dialog-action-area button,
 .dialog-action-box button {
-  padding: 8px 16px;
-  min-height: 26px;      /* 42px dialog action buttons */
+  padding: 10px 18px;
+  min-height: 26px;      /* 46px dialog action buttons */
 }
 
 /*= TOOLTIP =*/

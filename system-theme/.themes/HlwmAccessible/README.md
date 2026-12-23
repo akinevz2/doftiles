@@ -24,7 +24,11 @@ publishes `.themes/HlwmAccessible/` into `$HOME/.themes/`.
 ### The accent doctrine (2026-12-23, user decision)
 
 `#FEEF69` (the gold) is **the only accent**: selection, focus outlines,
-urgency text/borders, every attention cue. `#A55EEA` (the magenta,
+every attention cue — and the gold BORDER is **focus-gated**: it marks
+the focused/focus-visible widget (traversal indication) and nothing
+else; decorative strokes (headerbar strips, hover borders) are neutral
+(`#8A8A8A` / `#555555`). Touch/keyboard targets land at ~40px,
+menu rows ~38px. `#A55EEA` (the magenta,
 `theme.urgent.outer_color`) demotes to the **background/highlight role**
 — surfaces, washes and the dunst **critical** frame — never the accent.
 The session members riding this palette: `zenity`/polkit-gnome dialogs
