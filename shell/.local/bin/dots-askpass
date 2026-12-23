@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# dots-askpass — the graphical sudo/askpass prompt (SUDO_ASKPASS).
+#
+# The sudo equivalent of the polkit-agent's DISPLAY routing (2026-12-23):
+#   UNDER WSLg (/mnt/wslg present, Weston's :0 answering) the prompt runs
+#   on :0 — it floats in the WINDOWS session, the same surface as the
+#   polkit dialog. The tool there is ZENITY (a plain GTK dialog): rofi
+#   renders malformed under input on the WSLg Xwayland (theme + DPI
+#   resource quirks, verified 2026-12-23). On a REAL system the route is
+#   the inherited manager DISPLAY (the WM's screen) with rofi.
+#
+# Consumer: sudo with -A (the interactive shells' sudo() routes there —
+# see .shellx.rc), or anything that honours SUDO_ASKPASS. Reads NOTHING
+# from the tty: if no prompt tool answers, exit 1 so sudo fails loudly.
+# The password goes ONLY to stdout; stderr carries diagnostics.
+
+PROMPT="${1:-sudo password}"
+
+DISPLAY_OK() { DISPLAY="$1" timeout 2 xdpyinfo >/dev/null 2>&1; }
+
+# WSLg route: pin Weston's :0 (the polkit prompt's display)
+if [ -d /mnt/wslg ] && DISPLAY_OK ":0"; then
+    export DISPLAY=:0
+    unset WAYLAND_DISPLAY
+    if command -v zenity >/dev/null 2>&1; then
+        exec zenity --password --title="Authentication required" --text="$PROMPT:" 2>/dev/null
+    fi
+    # no zenity: rofi still tries (best effort; may render poorly)
+    if command -v rofi >/dev/null 2>&1; then
+        exec rofi -dpi 96 -password -dmenu -normal-window -p "$PROMPT"
+    fi
+    echo "dots-askpass: no zenity/rofi — no graphical prompt possible" >&2
+    exit 1
+fi
+
+# the X-WM route: rofi themed like the WM
+command -v rofi >/dev/null 2>&1 || {
+    echo "dots-askpass: no rofi — no graphical prompt possible" >&2
+    exit 1
+}
+exec rofi -password -dmenu -theme ~/.config/rofi/hlwm.rasi -p "$PROMPT"
