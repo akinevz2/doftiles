@@ -31,12 +31,16 @@ if [ -x "$HOME/.local/bin/check-wsl" ] && "$HOME/.local/bin/check-wsl"; then
     # GTK4's renderer (2026-12-23): the gsk VULKAN path probes the
     # /dev/dri vgem node and fails loudly on every GTK4 spawn
     # (file-roller: "DRI3 error", "freedreno tu_knl", "anv renderD128")
-    # before falling back to GL. Force the GL renderer — the WSLg stack
-    # has no Vulkan; the DRI3 probe noise dies with the vulkan attempt.
+    # before falling back to GL. Force the GL renderer — WSLg exposes
+    # Vulkan nowhere; the DRI3 probe noise dies with the vulkan attempt.
+    # GL itself routes HARDWARE through /dev/dxg — GALLIUM_DRIVER=d3d12
+    # renders on the real Windows GPU (verified: "D3D12 (Intel UHD
+    # 630)" on WS-MINIFRIDGE); guarded on /dev/dxg so machines without
+    # it fall back to the loader's choice.
     export GSK_RENDERER=gl
-    # the GL loader too: vgem offers no DRI3; the software/llvmpipe
-    # loader skips the DRI3 probe (the third file-roller error)
-    export MESA_LOADER_DRIVER_OVERRIDE=llvmpipe
+    if [ -e /dev/dxg ]; then
+        export GALLIUM_DRIVER=d3d12
+    fi
     # Firefox GPU path: WebRender over X11 EGL — verified alive with
     # software GL (WebRender falls back to SWGL when EGL has no GPU).
     export MOZ_WEBRENDER=1

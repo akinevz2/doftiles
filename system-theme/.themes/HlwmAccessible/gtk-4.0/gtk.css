@@ -194,7 +194,9 @@ entry:disabled {
   background-color: #2B2B2B;
 }
 entry selection,
-textview selection {
+entry selection:focus,
+textview selection,
+textview selection:focus {
   background-color: @selected_bg_color;
   color: @selected_fg_color;
 }

@@ -79,15 +79,20 @@ for _var in LIBGL_ALWAYS_INDIRECT LIBGL_ALWAYS_SOFTWARE GSK_RENDERER MESA_LOADER
     fi
 done
 
-# WSLg graphics floor (same guard as the polkit/askpass routes): vgem
-# offers NO Vulkan and NO DRI3 — force the GL/llvmpipe stack so GTK4
-# apps (file-roller, zenity 4.x) stop erroring their vulkan/EGL probes
-# on every spawn (GSK Vulkan default → anv/freedreno/DRI3 noise).
+# WSLg graphics (same guard as the polkit/askpass routes): vgem offers
+# NO Vulkan — force the GL gsk renderer so GTK4 apps stop erroring their
+# vulkan probes on every spawn. GL goes HARDWARE through /dev/dxg
+# (GALLIUM_DRIVER=d3d12, the WSLg GPU path). The old
+# MESA_LOADER_DRIVER_OVERRIDE=llvmpipe is retired: it was the 2026-12-23
+# DRI3-quieting move that also forsook the GPU (file-roller's purple
+# window is not worth software GL).
 if [ -d /mnt/wslg ]; then
     export GSK_RENDERER=gl
-    export MESA_LOADER_DRIVER_OVERRIDE=llvmpipe
     herb setenv GSK_RENDERER gl
-    herb setenv MESA_LOADER_DRIVER_OVERRIDE llvmpipe
+    if [ -e /dev/dxg ]; then
+        export GALLIUM_DRIVER=d3d12
+        herb setenv GALLIUM_DRIVER d3d12
+    fi
 fi
 
 # The WM-env TERMINAL: exports.d feeds interactive shells only - the

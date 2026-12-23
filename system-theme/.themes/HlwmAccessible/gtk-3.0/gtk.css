@@ -213,7 +213,14 @@ entry:disabled {
   color: #B8B8B8;
   background-color: #2B2B2B;
 }
-entry selection {
+/*= SELECTION PSEUDO-ELEMENTS — the ink on gold, FOCUS-PROOF: the
+   *:focus foreground was leaking into the selection text inside
+   focused entries (the white-on-yellow fault, 2026-12-23) */
+entry selection,
+entry selection:focus,
+text selection,
+text selection:focus,
+* selection {
   background-color: @selected_bg_color;
   color: @selected_fg_color;
 }
