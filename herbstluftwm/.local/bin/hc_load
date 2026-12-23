@@ -49,10 +49,15 @@ if [ -f "$DOTS/services.depends" ]; then
     done < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$DOTS/services.depends" | tr -s ' \t' '\n' | grep -v '^$')
 fi
 
-# 2 — package-shipped units not named by the manifest
+# 2 — package-shipped units not named by the manifest. The *-ready
+# convention: ordering HELPER units (nested-display-ready.service) are
+# pulled through their owner's Wants= and must NOT be started directly —
+# a direct start fails loudly when its probe is still retrying (the
+# pull-side tolerates exactly that).
 for f in "$DOTS"/*/.config/systemd/user/*.service; do
     [ -e "$f" ] || continue
     u=$(basename "$f" .service)
+    case "$u" in *-ready) continue ;; esac
     case " ${units[*]:-} " in *" $u "*) ;; *) units+=("$u") ;; esac
 done
 

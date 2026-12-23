@@ -7,6 +7,13 @@ Description=herbstluftwm window manager (X11 session)
 # generalized detectDisplay probe retry loop).
 After=check-x-server.service
 After=xwayland.service
+# READY GATE: the WM starts only once the nested placeholder has settled
+# at the native size (nested-display-ready.service — a oneshot probe,
+# systemd's on-failure retry IS the wait). Wants (not Requires): if the
+# gate exhausts its retries the session starts anyway — wrong size beats
+# no session; the failed gate stays visible in `systemctl --user status`.
+Wants=nested-display-ready.service
+After=nested-display-ready.service
 Requires=check-x-server.service
 Requires=xwayland.service
 StartLimitIntervalSec=60
@@ -29,7 +36,11 @@ Environment=XDG_SESSION_TYPE=x11
 UnsetEnvironment=WAYLAND_DISPLAY
 ExecStart=/usr/bin/herbstluftwm
 # sizing + env pin AFTER the WM is up (see nested-display-init)
-ExecStartPost=%h/.local/bin/nested-display-init
+# ExecStartPost note: nested-display-init is NOT run here — the ready
+# gate above verifies the settle before the WM starts (its probe success
+# does the monitors resync + env pin); the standalone script stays for
+# interactive rescue (hc_detect-resolution --apply / manual runs).
+ExecStartPost=/bin/sh -c 'systemctl --user set-environment GDK_BACKEND=x11 || true'
 # NO automatic restart (session doctrine, 2026-12): the WM is not
 # relaunched on exit — when the X server goes away (the Xwayland window
 # closed from the Windows desktop, Requires=xwayland) the session ends
