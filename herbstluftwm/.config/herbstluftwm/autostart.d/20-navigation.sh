@@ -27,27 +27,27 @@ keyreg $ModShift-d spawn ~/.local/bin/herbctl jump dedeck
 
 keyreg $Mod-d spawn ~/.local/bin/herbctl jump deck
 
-# FOCUS — levels re-exchanged (2026-11): hjkl navigates VISIBLE objects
-# first (external-only frame swaps win over intra-frame cycling —
+# FOCUS — swapped (2026-12): hjkl now traverses ALL frames/layers
+# (the --level=all focus); arrows navigate VISIBLE objects first
+# (external-only frame swaps win over intra-frame cycling —
 # default_direction_external_only makes the bare `focus <dir>` jump
 # frames only; the --level=all fallback cycles within the frame only
-# when no frame lies in the direction), arrows traverse ALL
-# frames/layers. Directions unchanged on both sets.
-keyreg $Mod-h                   or . focus left . focus --level=all left
+# when no frame lies in the direction). Directions unchanged on both sets.
+keyreg $Mod-h                   focus --level=all left
 
-keyreg $Mod-j                   or . focus down . focus --level=all down
+keyreg $Mod-j                   focus --level=all down
 
-keyreg $Mod-k                   or . focus up . focus --level=all up
+keyreg $Mod-k                   focus --level=all up
 
-keyreg $Mod-l                   or . focus right . focus --level=all right
+keyreg $Mod-l                   focus --level=all right
 
-keyreg $Mod-Left                focus --level=all left
+keyreg $Mod-Left                or . focus left . focus --level=all left
 
-keyreg $Mod-Down                focus --level=all down
+keyreg $Mod-Down                or . focus down . focus --level=all down
 
-keyreg $Mod-Up                  focus --level=all up
+keyreg $Mod-Up                  or . focus up . focus --level=all up
 
-keyreg $Mod-Right               focus --level=all right
+keyreg $Mod-Right               or . focus right . focus --level=all right
 
 # SHIFT windows — Alt+Ctrl+arrows and Alt+Ctrl+hjkl
 # (hjkl slot freed up by dropping the old focus aliases)
@@ -76,13 +76,13 @@ keyreg $Mod-bracketleft     spawn ~/.local/bin/herbctl jump prev
 keyreg $Mod-bracketright    spawn ~/.local/bin/herbctl jump next
 
 # window cycling — moved to the shifted brackets
-keyreg $ModShift-bracketleft    cycle_all --skip-invisible -1
-keyreg $ModShift-bracketright   cycle_all --skip-invisible +1
+keyreg $ModShift-bracketleft    cycle_monitor --skip-invisible -1
+keyreg $ModShift-bracketright   cycle_monitor --skip-invisible +1
 
 # move the focused window to the previous/next tag by index
 # (move_index takes the same -1/+1 relative index as use_index)
-keyreg $ModCtrl-bracketleft     move_index -1 --skip-visible
-keyreg $ModCtrl-bracketright    move_index +1 --skip-visible
+keyreg $ModCtrl-bracketleft     use_index -1
+keyreg $ModCtrl-bracketright    use_index +1
 
 # the corrected-invariant backward cycle (the former herbctl-nav-cycle
 # get-south register): a single root child or a max frame PREFERS
@@ -109,20 +109,20 @@ keyreg $Mod-e spawn ~/.local/bin/herbctl jump backward
 
 # RESIZING
 
-keyreg $ModShift-h          resize left +$nudgestep
-keyreg $ModShift-j          resize down +$nudgestep
-keyreg $ModShift-k          resize up +$nudgestep
-keyreg $ModShift-l          resize right +$nudgestep
-keyreg $ModShift-Left       resize left +$resizestep
-keyreg $ModShift-Down       resize down +$resizestep
-keyreg $ModShift-Up         resize up +$resizestep
-keyreg $ModShift-Right      resize right +$resizestep
+keyreg $ModShift-h          resize left +$resizestep
+keyreg $ModShift-j          resize down +$resizestep
+keyreg $ModShift-k          resize up +$resizestep
+keyreg $ModShift-l          resize right +$resizestep
+keyreg $ModShift-Left       resize left +$nudgestep
+keyreg $ModShift-Down       resize down +$nudgestep
+keyreg $ModShift-Up         resize up +$nudgestep
+keyreg $ModShift-Right      resize right +$nudgestep
 
 herb set default_direction_external_only 1
 
 # the comma/period family: fine frame resize (ctrl) and window shift
 # (shift) left/right
-keyreg $ModCtrl-comma       resize left +$resizestep
-keyreg $ModCtrl-period      resize right +$resizestep
-keyreg $ModShift-comma      shift left
-keyreg $ModShift-period     shift right
+keyreg $ModShift-comma       resize left +$resizestep
+keyreg $ModShift-period      resize right +$resizestep
+keyreg $ModCtrl-comma      shift left
+keyreg $ModCtrl-period     shift right
