@@ -11,7 +11,8 @@
 
 i=${1:?}
 
-# the hlwm tags children are the RAW INDEX (`tags.<idx>`, 0-based)
+# the hlwm tags children are the RAW INDEX (`tags.<idx>`, 0-based) —
+# there is no by-index path (attr says "No such object")
 t=$(herbstclient attr "tags.$((i - 1)).name" 2>/dev/null) || t=
 
 if [ -n "$t" ]; then

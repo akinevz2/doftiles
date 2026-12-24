@@ -96,7 +96,7 @@ keyreg $ModCtrl-bracketright    use_index +1
 # each press): the tag list is never frozen at autostart time.
 index_keys_i=0
 for index_key in 1 2 3 4 5 6 7 8 9 0; do
-    keyreg "$Mod-$index_key" spawn ~/.local/bin/hc_find-index
+    keyreg "$Mod-$index_key" spawn ~/.local/bin/hc_find-index "$((index_keys_i + 1))"
     keyreg "$ModShift-$index_key" spawn ~/.local/bin/hc_uptag-index "$((index_keys_i + 1))"
     keyreg "$ModCtrl-$index_key" spawn ~/.local/bin/hc_move-index "$((index_keys_i + 1))"
     index_keys_i=$((index_keys_i + 1))
