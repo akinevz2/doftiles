@@ -1,10 +1,12 @@
 #!/bin/sh
 # hc_float-shift <left|right> <nudgestep> — the ModCtrl-comma/period
 # register: the FLOATING window shift — a TILED focused window floats
-# FIRST (the Mod-x lift), then the window shifts in the direction; an
-# edge-refused shift (the window already hard against the tag
-# boundary) SHRINKS the width by the nudgestep (the failed side's
-# opposite edge pulls in).
+# FIRST (the Mod-x lift), then the window shifts in the direction.
+# hlwm's floating `shift` TELEPORTS (half-screen jumps) once the
+# window is against the tag boundary — so the boundary is checked from
+# the geometry BEFORE the shift: a window already flush with the tag
+# edge SHRINKS its width by the nudgestep (the failed side's opposite
+# edge pulls in) instead of jumping.
 d=${1:?}
 nudge=${2:?}
 
@@ -13,10 +15,22 @@ if [ "$f" != "true" ]; then
     herbctl focus
 fi
 
-if herbstclient shift "$d"; then
-    exit 0
-fi
+x=$(herbstclient attr clients.focus.x 2>/dev/null) || x=0
+w=$(herbstclient attr clients.focus.width 2>/dev/null) || w=0
+monx=$(herbstclient attr monitors.focus.x 2>/dev/null) || monx=0
+monw=$(herbstclient attr monitors.focus.width 2>/dev/null) || monw=0
+
 case $d in
-    left)  exec herbstclient resize right +"$nudge" ;;
-    *)     exec herbstclient resize left +"$nudge" ;;
+    left)
+        if [ "$x" -le "$monx" ]; then
+            exec herbstclient resize right +"$nudge"
+        fi
+        exec herbstclient shift left
+        ;;
+    *)
+        if [ $((x + w)) -ge $((monx + monw)) ]; then
+            exec herbstclient resize left +"$nudge"
+        fi
+        exec herbstclient shift right
+        ;;
 esac
