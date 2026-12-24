@@ -20,6 +20,17 @@ nudge=${2:?}
 f=$(herbstclient attr clients.focus.floating 2>/dev/null) || f=false
 if [ "$f" != "true" ]; then
     herbctl focus
+    # the lift is ASYNC (the focus machine's float attaches after the
+    # spawn) — wait for the floating state (capped: fail-soft proceed
+    # when the lift never reports), or the geometry below reads the
+    # stale tiled state and the resize never computes
+    t=0
+    while [ "$t" -lt 20 ]; do
+        sleep 0.1
+        f=$(herbstclient attr clients.focus.floating 2>/dev/null) || f=
+        [ "$f" = true ] && break
+        t=$((t + 1))
+    done
 fi
 
 herbstclient lock
