@@ -1,9 +1,20 @@
 #!/bin/sh
-# hc_find-index — the Mod-index handler: the NON-prefixed find word
-# machine — `herbctl open -w "herbctl" "find "` — the entry reads
-# "herbctl find " (the trailing space present: the next word types
-# fresh on it). The palette completes the find verb's objects (every
-# tag and window); Return on a TYPED tag name runs `herbctl find
-# <name>`, and find's selector create-rule turns the line into a tag —
-# quickly tag an index by whatever name it should carry.
+# hc_find-index <index-1-based> — the Mod-index handler: when the tag
+# at <index> EXISTS it is simply USED (the native jump); an UNASSIGNED
+# index runs the NON-prefixed find word machine — `herbctl open -w
+# "herbctl" "find "` — the entry reads "herbctl find " (the trailing
+# space present: the next word types fresh on it). The palette
+# completes the find verb's objects (every tag and window); Return on a
+# TYPED tag name runs `herbctl find <name>`, and find's selector
+# create-rule turns the line into a tag — the unassigned index is
+# declared by whatever name it should carry.
+
+i=${1:?}
+
+# the hlwm tags children are the RAW INDEX (`tags.<idx>`, 0-based)
+t=$(herbstclient attr "tags.$((i - 1)).name" 2>/dev/null) || t=
+
+if [ -n "$t" ]; then
+    exec herbstclient use_index "$((i - 1))"
+fi
 exec herbctl open -w "herbctl" "find "
