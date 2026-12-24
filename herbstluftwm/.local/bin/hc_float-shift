@@ -1,35 +1,32 @@
 #!/bin/sh
-# hc_float-shift <left|right> <nudgestep> — the ModCtrl-comma/period
-# register: the INTELLIGENT floating resize — a TILED focused window
-# floats FIRST (the Mod-x lift), then:
+# hc_float-shift <left|right> <resizestep> — the ModCtrl-comma/period
+# register: a TILED focused window floats FIRST (the Mod-x lift, whose
+# machine frame-maximizes it), then the DELTA algorithm — the room
+# between the window's edge (in the key's direction) and the screen
+# edge, minus the resizestep (in pixels: the resizestep fraction of the
+# monitor width):
 #
-#   width > 85% of the monitor  → the window SHIFTS in the direction
-#                                 (comma=left, period=right; hlwm's
-#                                 floating shift — the one float-aware
-#                                 command)
-#   window on the LEFT half     → comma SHRINKS (the left edge in),
-#                                 period widens (the right edge out)
-#   window on the RIGHT half    → comma widens (the left edge out),
-#                                 period shrinks (the right edge in)
+#   target < 0 (negative)                 → a NEGATIVE resize by the
+#                                           resizestep: the window's
+#                                           edge pulls IN (shrink)
+#   0 <= target < 1.5 × the window width  → the SHIFT (hlwm's floating
+#                                           shift in the direction)
+#   target >= 1.5 × the window width      → a POSITIVE resize by the
+#                                           resizestep: the window's
+#                                           edge moves OUT (grow)
 #
-# The float move/resize goes through the WRITABLE floating_geometry
-# attribute ("WxH+X+Y" — the resize/shift commands are frame-shaped and
-# no-op on floating clients). The nudge travels as 1%-of-monitor
-# fractions of the nudgestep. The mutating rungs run under the hlwm
-# LOCK (hooks suppressed, atomic) and WITHOUT exec — exec would
-# terminate the script with the lock still held.
+# The lift is ASYNC — the readiness signal is the floating_geometry
+# attribute coming up non-empty (it does not exist while the client is
+# still tiled), waited for (capped, fail-soft). The mutating rungs run
+# under the hlwm LOCK (hooks suppressed, atomic) and WITHOUT exec —
+# exec would terminate the script with the lock still held.
 d=${1:?}
-nudge=${2:?}
+rstep=${2:?}
 
 f=$(herbstclient attr clients.focus.floating 2>/dev/null) || f=false
 if [ "$f" != "true" ]; then
     herbctl focus
-    # the lift is ASYNC — wait for the READINESS signal: the
-    # floating_geometry attribute (writable, and absent while the
-    # client is still tiled); the state check alone races the WM's
-    # own attr updates
     t=0
-    geo=
     while [ "$t" -lt 40 ]; do
         sleep 0.1
         geo=$(herbstclient attr clients.focus.floating_geometry 2>/dev/null) || geo=
@@ -50,46 +47,38 @@ y=${rest#*+}
 monx=$(herbstclient attr monitors.focus.x 2>/dev/null) || monx=0
 monw=$(herbstclient attr monitors.focus.width 2>/dev/null) || monw=0
 
-# the nudge in pixels: the fraction of the monitor width (0.01 = 1%)
-case $nudge in
-    *.*) frac=${nudge#*.} ;;
-    *)   frac=${nudge}00 ;;
+case $rstep in
+    *.*) frac=${rstep#*.} ;;
+    *)   frac=${rstep}00 ;;
 esac
 frac=${frac:-0}
-delta=$((monw * frac / 100))
-[ "$delta" -ge 1 ] || delta=1
+rpx=$((monw * frac / 100))
+[ "$rpx" -ge 1 ] || rpx=1
 
-if [ "$monw" -gt 0 ] && [ $((w * 100)) -gt $((monw * 85)) ]; then
-    # the WIDE window: the shift register (comma=left, period=right)
-    if [ "$d" = left ]; then herbstclient shift left; else herbstclient shift right; fi
-    rc=$?
-else
-    # the sized window: the edge-nudge register — the direction keys
-    # move the window's EDGES through the floating geometry (the
-    # screen halves swap the roles)
-    case $d in
-        left)  side=left  ;;
-        *)     side=right ;;
-    esac
-    if [ "$side" = left ]; then
-        if [ $((x + w / 2)) -gt $((monx + monw / 2)) ]; then
-            # the RIGHT half: the LEFT edge moves out (widen)
-            x=$((x - delta)); w=$((w + delta))
+case $d in
+    left)
+        gap=$((x - monx))
+        # negative: the window's left edge pulls in (the width down)
+        if [ $((gap - rpx)) -lt 0 ]; then
+            herbstclient attr clients.focus.floating_geometry "$((w - rpx))x${h}+$((x + rpx))+$y"
+        elif [ $((gap - rpx)) -lt $((w * 3 / 2)) ]; then
+            herbstclient shift left
         else
-            # the LEFT half: the LEFT edge moves in (shrink)
-            x=$((x + delta)); w=$((w - delta))
+            # the room beyond the shift band: the left edge moves out (grow)
+            herbstclient attr clients.focus.floating_geometry "$((w + rpx))x${h}+$((x - rpx))+$y"
         fi
-    else
-        if [ $((x + w / 2)) -gt $((monx + monw / 2)) ]; then
-            # the RIGHT half: the RIGHT edge moves in (shrink)
-            w=$((w - delta))
+        ;;
+    *)
+        gap=$((monx + monw - x - w))
+        if [ $((gap - rpx)) -lt 0 ]; then
+            herbstclient attr clients.focus.floating_geometry "$((w - rpx))x${h}+$x+$y"
+        elif [ $((gap - rpx)) -lt $((w * 3 / 2)) ]; then
+            herbstclient shift right
         else
-            # the LEFT half: the RIGHT edge moves out (widen)
-            w=$((w + delta))
+            herbstclient attr clients.focus.floating_geometry "$((w + rpx))x${h}+$x+$y"
         fi
-    fi
-    herbstclient attr clients.focus.floating_geometry "${w}x${h}+${x}+${y}"
-    rc=$?
-fi
+        ;;
+esac
+rc=$?
 herbstclient unlock
 exit $rc
