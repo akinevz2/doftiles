@@ -23,7 +23,7 @@ case "${1:-}" in
 	--run) shift ;;
 	"")
 		# Spawn mode: plain tiling window, run in --run mode.
-		exec launch_alacritty "$SELF --run"
+		exec herbctl terminal "$SELF --run"
 		;;
 	*) echo "hc_config-status: unknown argument: $1 (try -h)" >&2; exit 1 ;;
 esac

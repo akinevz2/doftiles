@@ -138,9 +138,12 @@ keyreg $ModShift-Right      resize right +$nudgestep
 
 herb set default_direction_external_only 1
 
-# the comma/period family: fine frame resize (ctrl) and window shift
-# (shift) left/right
-keyreg $ModShift-comma       resize left +$resizestep
-keyreg $ModShift-period      resize right +$resizestep
-keyreg $ModCtrl-comma      shift left
-keyreg $ModCtrl-period     shift right
+# the comma/period family: fine frame resize (shift) and floating
+# window shift (ctrl) — a TILED focused window LIFTS OFF first (the
+# Mod-x float, `herbctl focus`), then the action runs; the shift
+# register falls to the nudgestep width shrink on an edge-refused
+# shift (hc_float-resize / hc_float-shift)
+keyreg $ModShift-comma       spawn ~/.local/bin/hc_float-resize left $resizestep
+keyreg $ModShift-period      spawn ~/.local/bin/hc_float-resize right $resizestep
+keyreg $ModCtrl-comma      spawn ~/.local/bin/hc_float-shift left $nudgestep
+keyreg $ModCtrl-period     spawn ~/.local/bin/hc_float-shift right $nudgestep

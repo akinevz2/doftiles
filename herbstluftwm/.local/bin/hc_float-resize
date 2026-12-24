@@ -1,0 +1,13 @@
+#!/bin/sh
+# hc_float-resize <left|right> <step> — the ModShift-comma/period
+# register: the FINE resize — a TILED focused window floats FIRST (the
+# Mod-x lift: `herbctl focus`), then the resize runs. A floating window
+# resizes directly.
+d=${1:?}
+step=${2:?}
+
+f=$(herbstclient attr clients.focus.floating 2>/dev/null) || f=false
+if [ "$f" != "true" ]; then
+    herbctl focus
+fi
+exec herbstclient resize "$d" +"$step"

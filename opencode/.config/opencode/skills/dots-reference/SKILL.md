@@ -9,7 +9,7 @@ verification workflow.
 
 | Package | Contents |
 | ------- | -------- |
-| `herbstluftwm` | THE single herbst stack package: WM bootstrap (`autostart` — keybinds call herbctl verbs directly), theme (`theme`, `theme.d/titles.theme`, `reload_theme`, `winbarctl`), the kept `hc_*` toolset (notification/reminder/palette helpers; geometry shims `hc_center`/`hc_tile` stay for script callers), `dunstify-{callback,input}`, `pause`, `launch_alacritty`, `hc_send-error(-daemon)`, `.config/{alacritty,herbstluftwm,opencode,rofi,systemd}` and `rofi_hc_context` |
+| `herbstluftwm` | THE single herbst stack package: WM bootstrap (`autostart` — keybinds call herbctl verbs directly), theme (`theme`, `theme.d/titles.theme`, `reload_theme`, `winbarctl`), the kept `hc_*` toolset (notification/reminder/palette helpers; geometry shims `hc_center`/`hc_tile` stay for script callers), `dunstify-{callback,input}`, `pause`, `hc_send-error(-daemon)`, `.config/{alacritty,herbstluftwm,opencode,rofi,systemd}` and `rofi_hc_context` |
 | `compton` | `.config/compton` (picom-adjacent compositor config + rofi context menu), unit |
 | `dunst` | `.config/{dunst,systemd}` (`dunstrc`, `dunst.service`), legacy `.local/share/dunst/Makefile` hook |
 | `polybar` | `.config/polybar` (config.ini + polybar.sh + polywins.sh), `.local/bin/{polyctl,ewmh_labels}`, `.local/share/polybar/Makefile` (bar control) |

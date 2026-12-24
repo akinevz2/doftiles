@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# pause-on-exit — the launch_alacritty park phase as a script.
+# pause-on-exit — the retired-launcher park phase as a script.
 #
 # The inner shell's DEBUG title trap (.bashrcx __title_running) prints
-# BASH_COMMAND into the WM title — while launch_alacritty parked at its
+# BASH_COMMAND into the WM title — while launch-terminal (the retired launcher, now `herbctl terminal`) parked at its
 # inline `read -sn1 -r _`, the title showed that raw read blob. Running
 # the whole run-then-park sequence through THIS script makes the title
 # read
@@ -17,7 +17,7 @@
 # Usage: pause-on-exit "<command string>"
 #
 # Runs the command (eval'd here — the caller's interactive aliases
-# resolved at the launch_alacritty inner-shell level, before argv
+# resolved at the launch-terminal (the retired launcher, now `herbctl terminal`) inner-shell level, before argv
 # quoting), reports the exit status, then parks with the SAME dismiss
 # semantics as before: any single key press dismisses, the script
 # exits, and the terminal window closes with it. The command's exit
@@ -32,7 +32,7 @@ fi
 cmd=$1
 
 # The title is asserted up front too: when invoked other than through
-# the launch_alacritty inner shell (tests, manual runs) no DEBUG trap
+# the launch-terminal (the retired launcher, now `herbctl terminal`) inner shell (tests, manual runs) no DEBUG trap
 # ever printed it, and when the trap DID print it, this is the same
 # string idempotently.
 printf '\033]0;pause-on-exit %s\007' "$cmd"

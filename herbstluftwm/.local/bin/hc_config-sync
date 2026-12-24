@@ -70,7 +70,7 @@ case "${1:-}" in
 	--run) _sync_run ;;
 	"")
 		# Spawn mode: plain tiling window, run in --run mode.
-		exec launch_alacritty "$SELF --run"
+		exec herbctl terminal "$SELF --run"
 		;;
 	*) echo "hc_config-sync: unknown argument: $1 (try -h)" >&2; exit 1 ;;
 esac

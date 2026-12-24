@@ -70,8 +70,8 @@ fi
                     "${VISUAL}" "$msg_file" &
                 else
                     # a terminal editor: a window of its own, kept open
-                    # by launch_alacritty's park phase after the edit
-                    launch_alacritty "${EDITOR:-vi}" "$msg_file"
+                    # by the terminal verb park phase after the edit
+                    herbctl terminal "${EDITOR:-vi} $msg_file"
                 fi
             fi
             ;;

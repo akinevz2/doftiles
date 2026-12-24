@@ -1,0 +1,22 @@
+#!/bin/sh
+# hc_float-shift <left|right> <nudgestep> — the ModCtrl-comma/period
+# register: the FLOATING window shift — a TILED focused window floats
+# FIRST (the Mod-x lift), then the window shifts in the direction; an
+# edge-refused shift (the window already hard against the tag
+# boundary) SHRINKS the width by the nudgestep (the failed side's
+# opposite edge pulls in).
+d=${1:?}
+nudge=${2:?}
+
+f=$(herbstclient attr clients.focus.floating 2>/dev/null) || f=false
+if [ "$f" != "true" ]; then
+    herbctl focus
+fi
+
+if herbstclient shift "$d"; then
+    exit 0
+fi
+case $d in
+    left)  exec herbstclient resize right +"$nudge" ;;
+    *)     exec herbstclient resize left +"$nudge" ;;
+esac

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # hc_config-save — working-tree save routine for the dots repo.
 #
-# Tiles an alacritty window (via launch_alacritty in plain mode — no
+# Tiles a terminal window (the `herbctl terminal` plain mode — no
 # floating, no focus-off), in which the routine runs:
 #
 #   1. Pulls the dots repo and each owned submodule (via make update /
@@ -34,7 +34,7 @@ case "${1:-}" in
 	"")
 		# Spawn mode: tiling window (no --floating / --urgent /
 		# --no-distract flags), running this script in --run mode.
-		exec launch_alacritty "$SELF --run"
+		exec herbctl terminal "$SELF --run"
 		;;
 	*)
 		echo "hc_config-save: unknown argument: $1 (try -h)" >&2

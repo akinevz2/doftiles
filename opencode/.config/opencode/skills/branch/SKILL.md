@@ -15,7 +15,7 @@ research, analysis, or file edits that don't need live observation.
 
 ## 2. Visible TUI delegation (a model in its own terminal)
 
-Use `launch_alacritty` to spawn an `opencode mini` session. The user
+Use `herbctl terminal` to spawn an `opencode mini` session. The user
 gets a live TUI window they can watch and interact with. Good for
 maintenance passes, reviews, or any work the user wants to observe.
 
@@ -26,7 +26,7 @@ and quoting rules. The short version:
 ```bash
 # 1. Resolve the model: tools.opencode.models({ query: "..." })
 # 2. Spawn:
-launch_alacritty --urgent --bind -d <workdir> \
+herbctl terminal --urgent --bind -d <workdir> \
   "opencode mini --model <provider/model> --agent general -p '<task>'"
 # 3. Tile: herbctl tile <winid>, then shift into the target frame
 # 4. Jump back to your own window
