@@ -85,17 +85,18 @@ keyreg $ModCtrl-bracketleft     use_index -1
 keyreg $ModCtrl-bracketright    use_index +1
 
 # the INDEX TAGS: Mod-1..9,0 use (jump to) the tag at the index;
-# ModCtrl-1..9,0 move the focused window there; ModShift-1..9,0 tag the
-# focused window to that index's tag — a MISSING index falls to the
-# create-by-name flow: `herbctl open -w herbctl find tmp-` (the
-# tmp-prefilled word machine: type the suffix, or ctrl-backspace into
-# the verb's completions). The dispatch is runtime (hc_tag-shift): the
-# tag list is never frozen at autostart time.
+# ModShift-1..9,0 MOVE the focused window there and follow the focus
+# (hc_move-index — move_index; use_index, no allocation); ModCtrl-1..9,0
+# TAG the window to that index — a MISSING index falls to the
+# create-by-name flow (hc_tag-shift: `herbctl open -w herbctl find
+# tmp-`, the tmp-prefilled word machine). The dispatch is runtime
+# (herbstclient reads the tag list each press): the tag list is never
+# frozen at autostart time.
 index_keys=(1 2 3 4 5 6 7 8 9 0)
 for i in "${!index_keys[@]}"; do
     keyreg "$Mod-${index_keys[$i]}" use_index "$i"
-    keyreg "$ModCtrl-${index_keys[$i]}" move_index "$i"
-    keyreg "$ModShift-${index_keys[$i]}" spawn ~/.local/bin/hc_tag-shift "$((i + 1))"
+    keyreg "$ModShift-${index_keys[$i]}" spawn ~/.local/bin/hc_move-index "$((i + 1))"
+    keyreg "$ModCtrl-${index_keys[$i]}" spawn ~/.local/bin/hc_tag-shift "$((i + 1))"
 done
 
 # the corrected-invariant backward cycle (the former herbctl-nav-cycle

@@ -1,0 +1,9 @@
+#!/bin/sh
+# hc_move-index <index-1-based> — the ModShift-index handler: the
+# focused window MOVES to the tag at <index> and the VIEW FOLLOWS it —
+# `move_index` on the 0-based position, then `use_index` to the same
+# tag. No allocation step (the tag verb's named allocation is the
+# ModCtrl-index shape, hc_tag-shift — its create-by-name fallback the
+# tmp- word machine).
+i=${1:?}
+herbstclient move_index "$((i - 1))" && herbstclient use_index "$((i - 1))"
