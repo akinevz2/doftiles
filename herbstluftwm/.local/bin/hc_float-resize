@@ -1,10 +1,15 @@
 #!/bin/sh
 # hc_float-resize <left|right> <step> — the ModShift-comma/period
 # register: the FINE resize — a TILED focused window floats FIRST (the
-# Mod-x lift: `herbctl focus`), then the resize runs. A floating window
-# resizes directly. The lift is ASYNC — the floating state is waited
-# for (capped, fail-soft) before the resize, the same settle the
-# shift helper applies.
+# Mod-x lift: `herbctl focus`), then the named edge moves OUT (grow:
+# left = the left edge out; right = the right edge out). A floating
+# window resizes through the WRITABLE floating_geometry attribute (the
+# resize command is frame-shaped and no-ops on floating clients). The
+# lift is ASYNC — the readiness signal is the floating_geometry
+# attribute coming up non-empty (it does not exist while the client is
+# still tiled), waited for (capped, fail-soft). The mutating rung runs
+# under the hlwm LOCK (hooks suppressed, atomic) and WITHOUT exec —
+# exec would terminate the script with the lock still held.
 d=${1:?}
 step=${2:?}
 
@@ -12,11 +17,45 @@ f=$(herbstclient attr clients.focus.floating 2>/dev/null) || f=false
 if [ "$f" != "true" ]; then
     herbctl focus
     t=0
-    while [ "$t" -lt 20 ]; do
+    geo=
+    while [ "$t" -lt 40 ]; do
         sleep 0.1
-        f=$(herbstclient attr clients.focus.floating 2>/dev/null) || f=
-        [ "$f" = true ] && break
+        geo=$(herbstclient attr clients.focus.floating_geometry 2>/dev/null) || geo=
+        [ -n "$geo" ] && break
         t=$((t + 1))
     done
 fi
-exec herbstclient resize "$d" +"$step"
+
+herbstclient lock
+geo=$(herbstclient attr clients.focus.floating_geometry 2>/dev/null) || geo=
+[ -n "$geo" ] || { herbstclient unlock; exit 1; }
+w=${geo%%x*}
+rest=${geo#*x}
+h=${rest%%+*}
+rest=${rest#*+}
+x=${rest%%+*}
+y=${rest#*+}
+monx=$(herbstclient attr monitors.focus.x 2>/dev/null) || monx=0
+monw=$(herbstclient attr monitors.focus.width 2>/dev/null) || monw=0
+
+case $step in
+    *.*) frac=${step#*.} ;;
+    *)   frac=${step}00 ;;
+esac
+frac=${frac:-0}
+delta=$((monw * frac / 100))
+[ "$delta" -ge 1 ] || delta=1
+
+case $d in
+    left)
+        x=$((x - delta))
+        w=$((w + delta))
+        ;;
+    *)
+        w=$((w + delta))
+        ;;
+esac
+herbstclient attr clients.focus.floating_geometry "${w}x${h}+${x}+${y}"
+rc=$?
+herbstclient unlock
+exit $rc
