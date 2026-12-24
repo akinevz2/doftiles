@@ -1,15 +1,19 @@
 #!/bin/sh
 # hc_float-shift <left|right> <nudgestep> — the ModCtrl-comma/period
-# register: the FLOATING window shift — a TILED focused window floats
-# FIRST (the Mod-x lift), then the window shifts in the direction.
-# hlwm's floating `shift` TELEPORTS (half-screen jumps) once the
-# window is against the tag boundary — so the boundary is checked from
-# the geometry BEFORE the shift: a window already flush with the tag
-# edge GROWS by the nudgestep (the failed side's opposite edge moves
-# out — the Width Grows; ModShift's register is the shrink) instead of
-# jumping. The mutating rungs run under the hlwm LOCK (hooks
-# suppressed, atomic) and WITHOUT exec — exec would terminate the
-# script with the lock still held.
+# register: the INTELLIGENT floating resize — a TILED focused window
+# floats FIRST (the Mod-x lift), then:
+#
+#   width > 85% of the monitor  → the window SHIFTS in the direction
+#                                 (comma=left, period=right; hlwm's
+#                                 floating shift)
+#   window on the LEFT half     → comma SHRINKS (the left edge in),
+#                                 period widens (the right edge out)
+#   window on the RIGHT half    → comma widens (the left edge out),
+#                                 period shrinks (the right edge in)
+#
+# The mutating rungs run under the hlwm LOCK (hooks suppressed,
+# atomic) and WITHOUT exec — exec would terminate the script with the
+# lock still held.
 d=${1:?}
 nudge=${2:?}
 
@@ -19,27 +23,37 @@ if [ "$f" != "true" ]; then
 fi
 
 herbstclient lock
-x=$(herbstclient attr clients.focus.x 2>/dev/null) || x=0
 w=$(herbstclient attr clients.focus.width 2>/dev/null) || w=0
+x=$(herbstclient attr clients.focus.x 2>/dev/null) || x=0
 monx=$(herbstclient attr monitors.focus.x 2>/dev/null) || monx=0
 monw=$(herbstclient attr monitors.focus.width 2>/dev/null) || monw=0
 
-case $d in
-    left)
-        if [ "$x" -le "$monx" ]; then
-            herbstclient resize right +"$nudge"
-        else
-            herbstclient shift left
-        fi
-        ;;
-    *)
-        if [ $((x + w)) -ge $((monx + monw)) ]; then
-            herbstclient resize left +"$nudge"
-        else
-            herbstclient shift right
-        fi
-        ;;
-esac
-rc=$?
+if [ "$monw" -gt 0 ] && [ $((w * 100)) -gt $((monw * 85)) ]; then
+    # the WIDE window: the shift register (comma=left, period=right)
+    if [ "$d" = left ]; then herbstclient shift left; else herbstclient shift right; fi
+    rc=$?
+else
+    # the sized window: the edge-nudge register — the direction keys
+    # shrink/widen by WHERE the window sits (the screen halves swap
+    # the roles)
+    center=$((x + w / 2))
+    half=$((monx + monw / 2))
+    if [ "$center" -gt "$half" ]; then
+        # the RIGHT half: comma widens (the left edge out), period
+        # shrinks (the right edge in)
+        case $d in
+            left)  herbstclient resize left +"$nudge" ;;
+            *)     herbstclient resize right -"$nudge" ;;
+        esac
+    else
+        # the LEFT half: comma shrinks (the left edge in), period
+        # widens (the right edge out)
+        case $d in
+            left)  herbstclient resize left -"$nudge" ;;
+            *)     herbstclient resize right +"$nudge" ;;
+        esac
+    fi
+    rc=$?
+fi
 herbstclient unlock
 exit $rc
