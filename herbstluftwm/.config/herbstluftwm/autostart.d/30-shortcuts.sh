@@ -122,6 +122,7 @@ keyreg $Mod-x               spawn ~/.local/bin/herbctl yank
 # tag ` (the create-a-tag palette — the name is required). It stays
 # on the x-family (ModShift-t carries the second-frame launcher).
 keyreg $ModShift-x          spawn ~/.local/bin/herbctl yank --send
+keyreg $ModShift-e          spawn ~/.local/bin/herbctl split new
 # ModCtrl-d: the minimize machine — ATOMIC (see the keyreg below):
 # empty focused frame -> the mod-g picker; else clients.focus.minimized.
 # The close_or_remove-on-empty-frame targeting was the retired

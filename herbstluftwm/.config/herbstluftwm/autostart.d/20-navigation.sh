@@ -18,7 +18,7 @@ keyreg $Mod-w spawn ~/.local/bin/herbctl jump forward
 
 keyreg $ModShift-d spawn ~/.local/bin/herbctl deck -r
 
-keyreg $Mod-d spawn ~/.local/bin/herbctl jump deck
+keyreg $Mod-d spawn ~/.local/bin/herbctl deck
 
 # FOCUS — swapped (2026-12): hjkl now traverses ALL frames/layers
 # (the --level=all focus); arrows navigate VISIBLE objects first
