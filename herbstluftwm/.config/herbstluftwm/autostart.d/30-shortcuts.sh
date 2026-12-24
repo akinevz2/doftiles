@@ -204,12 +204,6 @@ keyreg $ModCtrl-a spawn ~/.local/bin/herbctl shift left
 keyreg $ModCtrl-e spawn ~/.local/bin/herbctl shift right
 # split-auto + the tile register: one verb now (the former
 # `chain . split auto . spawn hc_tile` register)
-# the tag/explode reshuffle ($Mod-s = the SPLIT (the explode machine,
-# was Mod-e's); $Mod-e = the split-new tile (was ModShift-e's);
-# $ModShift-e = the empty-frame removal / the tile compound)
-keyreg $Mod-s spawn ~/.local/bin/herbctl frame explode
-keyreg $Mod-e spawn ~/.local/bin/herbctl split new
-keyreg $ModShift-e or . and . compare tags.focus.tiling.focused_frame.client_count = 0 . remove , spawn ~/.local/bin/herbctl tile
 
 # split into direction
 keyreg $Mod-v spawn ~/.local/bin/herbctl frame right --cycle

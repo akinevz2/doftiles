@@ -119,8 +119,7 @@ keyreg $Mod-e spawn ~/.local/bin/herbctl split new
 # (cycle_frame -1).
 
 # RESIZING
-
-keyreg $ModShift-h          resize left +$resizestep
+keyreg $Mod-e spawn ~/.local/bin/herbctl jump backward
 keyreg $ModShift-j          resize down +$resizestep
 keyreg $ModShift-k          resize up +$resizestep
 keyreg $ModShift-l          resize right +$resizestep
