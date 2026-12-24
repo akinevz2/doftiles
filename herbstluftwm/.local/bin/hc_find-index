@@ -1,0 +1,9 @@
+#!/bin/sh
+# hc_find-index — the Mod-index handler: the NON-prefixed find word
+# machine — `herbctl open -w "herbctl" "find "` — the entry reads
+# "herbctl find " (the trailing space present: the next word types
+# fresh on it). The palette completes the find verb's objects (every
+# tag and window); Return on a TYPED tag name runs `herbctl find
+# <name>`, and find's selector create-rule turns the line into a tag —
+# quickly tag an index by whatever name it should carry.
+exec herbctl open -w "herbctl" "find "
