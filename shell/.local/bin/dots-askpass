@@ -1,66 +1,56 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # dots-askpass — the graphical sudo/askpass prompt (SUDO_ASKPASS).
 #
-# The sudo equivalent of the polkit-agent's DISPLAY routing (2026-12-23):
-#   UNDER WSLg (/mnt/wslg present, Weston's :0 answering) the prompt runs
-#   on :0 — it floats in the WINDOWS session, the same surface as the
-#   polkit dialog. The tool there is ZENITY (a plain GTK dialog): rofi
-#   renders malformed under input on the WSLg Xwayland (theme + DPI
-#   resource quirks, verified 2026-12-23). On a REAL system the route is
-#   the inherited manager DISPLAY (the WM's screen) with rofi.
+# THE X-WM ROUTE FIRST (2026-12-24 ruling): the sudo entry ALWAYS
+# renders on the X display under hlwm — the INHERITED DISPLAY (the WM's
+# screen) with the GTK entry (zenity — "we already have gtk": NO rofi,
+# NO pinentry-qt for the sudo side), the theme pinned to the WM's
+# HlwmAccessible. Presence-check via xdpyinfo; the matching hlwm RULE
+# (40-behavior: title~'Authentication required') floats/focuses/marks
+# it urgent. The Weston route is the FALLBACK only (zenity, same tool,
+# the WSLg surface — kept for the WM-less sessions).
 #
 # Consumer: sudo with -A (the interactive shells' sudo() routes there —
-# see .shellx.rc), or anything that honours SUDO_ASKPASS. Reads NOTHING
-# from the tty: if no prompt tool answers, exit 1 so sudo fails loudly.
-# The password goes ONLY to stdout; stderr carries diagnostics.
+# see .shellx.rc). Reads NOTHING from the tty: if no prompt tool
+# answers, exit 1 so sudo fails loudly. The password goes ONLY to
+# stdout; stderr carries diagnostics.
 #
-# ZENITY VERSION PIN (2026-12-23): this prompt REQUIRES the GTK3 zenity
-# (3.44.x — held: `apt-mark hold zenity`; the deb came from
-# old-releases.ubuntu.com pool main/z/zenity zenity_3.44.2-1_amd64.deb).
-# Ubuntu resolute's zenity 4.2 is a LIBADWAITA build and DELIBERATELY
-# ignores GTK_THEME — the sudo prompt rendered stock peach Adwaita-light
-# (verified), while the polkit-gnome dialog (plain GTK3, the same engine
-# this 3.44 build rides) renders HlwmAccessible. If 4.x ever sneaks back,
-# this prompt loses its theme; the rofi branches below are the
-# non-themed fallbacks.
+# ZENITY VERSION PIN (2026-12-23): the GTK3 zenity (3.44.x — held:
+# `apt-mark hold zenity`; the deb from old-releases.ubuntu.com pool
+# main/z/zenity zenity_3.44.2-1_amd64.deb). Ubuntu resolute's zenity 4.2
+# is a LIBADWAITA build and DELIBERATELY ignores GTK_THEME — the sudo
+# prompt rendered stock peach Adwaita-light (verified). If 4.x sneaks
+# back, this prompt loses its theme.
 
 PROMPT="${1:-sudo password}"
 
 DISPLAY_OK() { DISPLAY="$1" timeout 2 xdpyinfo >/dev/null 2>&1; }
 
-# THE X-WM ROUTE FIRST (2026-12-24 ruling): the sudo prompt ALWAYS
-# renders on the X display under hlwm — the inherited DISPLAY (the WM's
-# screen) with the themed rofi; presence-checked via xdpyinfo. The
-# Weston route is the FALLBACK only (the WM's display not answering).
-# The matching hlwm RULE (40-behavior) makes the prompt window float,
-# urgent and focused under the composite WM.
+# THE X-WM ROUTE FIRST: the inherited display (the WM's screen), the
+# GTK entry, theme pinned (sudo strips the caller's env — env_reset —
+# so the theme + config root are pinned explicitly; the polkit agent,
+# themed via the same ini, keeps its env while sudo-spawned children
+# do not (verified 2026-12-23, "sudo su" prompt))
 if [ -n "${DISPLAY:-}" ] && DISPLAY_OK "$DISPLAY"; then
-    export GTK_THEME="${GTK_THEME:-HlwmAccessible}"
-    if command -v rofi >/dev/null 2>&1; then
-        exec rofi -password -dmenu -theme ~/.config/rofi/hlwm.rasi \
-            -normal-window -p "$PROMPT" 2>/dev/null
-    fi
-fi
-
-# the Weston fallback route: pin Weston's :0 (the polkit prompt's
-# display) — only when the WM's display is not answering
-if [ -d /mnt/wslg ] && DISPLAY_OK ":0"; then
-    export DISPLAY=:0
-    unset WAYLAND_DISPLAY
-    # sudo strips the caller's env (env_reset) — pin the theme + config
-    # root explicitly or the dialog renders bare Adwaita: the polkit
-    # agent (themed, via the same ini) keeps its env, sudo-spawned
-    # children do not (verified 2026-12-23, "sudo su" prompt)
     export XDG_CONFIG_HOME="$HOME/.config"
     export GTK_THEME="${GTK_THEME:-HlwmAccessible}"
     if command -v zenity >/dev/null 2>&1; then
         exec zenity --password --title="Authentication required" --text="$PROMPT:" 2>/dev/null
     fi
-    # no zenity: rofi still tries (best effort; may render poorly)
-    if command -v rofi >/dev/null 2>&1; then
-        exec rofi -dpi 96 -password -dmenu -normal-window -p "$PROMPT"
-    fi
-    echo "dots-askpass: no zenity/rofi — no graphical prompt possible" >&2
+    echo "dots-askpass: no zenity (GTK) — no graphical prompt possible" >&2
+    exit 1
+fi
+
+# the Weston FALLBACK route: pin Weston's :0 (the WSLg surface) — the
+# same GTK entry with the same theme pin
+if [ -d /mnt/wslg ] && DISPLAY_OK ":0"; then
+    export DISPLAY=:0
+    unset WAYLAND_DISPLAY
+    export XDG_CONFIG_HOME="$HOME/.config"
+    export GTK_THEME="${GTK_THEME:-HlwmAccessible}"
+    command -v zenity >/dev/null 2>&1 && \
+        exec zenity --password --title="Authentication required" --text="$PROMPT:" 2>/dev/null
+    echo "dots-askpass: no zenity (GTK) — no graphical prompt possible" >&2
     exit 1
 fi
 

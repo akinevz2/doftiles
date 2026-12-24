@@ -1,13 +1,16 @@
 #!/bin/sh
 # pinentry-weston — the gpg PINENTRY surface with the OPPOSITE display
 # behaviour: the prompt ALWAYS renders on the WSLg Weston (wayland) —
-# never on the X display under hlwm. Wire as the agent's pinentry
-# program (~/.gnupg/gpg-agent.conf: `pinentry-program <this path>`),
-# then `gpgconf --reload gpg-agent`. Presence checks: a weston socket
+# never on the X display under hlwm (the historical behaviour: the
+# gnome3 pinentry's GTK picks the caller's DISPLAY — this wrapper pins
+# the WAYLAND selection with GDK_BACKEND=wayland and clears DISPLAY so
+# the GTK backend decision cannot drift back). Wire as the agent's
+# pinentry program (~/.gnupg/gpg-agent.conf: `pinentry-program <this
+# path>`), then `gpgconf --kill gpg-agent` (the restart re-reads the
+# conf; the passphrase cache resets). Presence checks: a weston socket
 # resolved (WAYLAND_DISPLAY, or the standard wayland-0 under
-# $XDG_RUNTIME_DIR / /run/user/<uid>) AND a wayland-capable pinentry
-# (pinentry-gnome3 first — its GTK honours WAYLAND_DISPLAY; the Qt
-# pinentry second).
+# $XDG_RUNTIME_DIR / the WSLg runtime dir) AND a wayland-capable
+# pinentry (pinentry-gnome3 — its GTK honours the backend pin).
 
 if [ -z "${WAYLAND_DISPLAY:-}" ]; then
     for d in "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \
@@ -25,7 +28,15 @@ fi
     echo "pinentry-weston: no wayland socket — no weston prompt possible" >&2
     exit 1
 }
+command -v pinentry-gnome3 >/dev/null 2>&1 || {
+    echo "pinentry-weston: no pinentry-gnome3 installed" >&2
+    exit 1
+}
 
+# THE BACKEND PIN: GDK_BACKEND=wayland makes the decision NOT depend on
+# the caller's/stale DISPLAY (gpg-agent re-injects the client's DISPLAY
+# into the pinentry env — the explicit backend beats it; DISPLAY still
+# cleared for the same reason)
+export GDK_BACKEND=wayland
 unset DISPLAY
-unset GDK_BACKEND QT_QPA_PLATFORMTHEME
-exec pinentry-gnome3 "$@" 2>/dev/null || exec pinentry-qt "$@"
+exec pinentry-gnome3 "$@"
