@@ -18,4 +18,4 @@ t=$(herbstclient attr "tags.$((i - 1)).name" 2>/dev/null) || t=
 if [ -n "$t" ]; then
     exec herbstclient use_index "$((i - 1))"
 fi
-exec herbctl open -w "herbctl" "find "
+exec herbctl open -w "herbctl" "find" "${1}"
