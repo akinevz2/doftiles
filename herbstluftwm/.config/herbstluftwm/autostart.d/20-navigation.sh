@@ -112,7 +112,7 @@ done
 # floats" conditional — it fails on an empty floating layer, falling
 # through to the alternatives (the failure is quieted in the
 # hc_send-error-daemon's QUIET_MATCH).
-keyreg $Mod-s spawn ~/.local/bin/herbctl jump south
+keyreg $ModShift-w spawn ~/.local/bin/herbctl jump south
 
 # ModShift-r: rotate the tree (>3 frames) or cycle frames forward; on
 # a single frame it cycles windows in the opposite direction of

@@ -105,16 +105,14 @@ keyreg $ModCtrl-f          spawn ~/.local/bin/herbctl zoom
 # (herbctl fullscreen was retired with the registry port)
 keyreg $ModShift-f          attr clients.focus.fullscreen toggle
 
-# Mod-x = the FLOAT register (`herbctl focus` — was Mod-f): the float
-# TOGGLE: no floats -> the PSEUDO-FULLSCREEN LIFT (float + fill the
-# TAG ROOT geometry, NOT the frame; the pre-lift float geometry is
-# recorded to hlwm env and reverted on the unfloat); a focused float
-# -> UNFLOAT it back to the tiling layer, reverting its floating size
-# to the pre-lift record. Mod-t never un-floats (the yank machine's
-# shrink-and-step-aside has no un-float leg; the register rebinds were:
-# focus Mod-f -> Mod-x, its yank neighbour Mod-x -> Mod-t, the finder
-# Mod-t -> Mod-f).
-keyreg $Mod-x               spawn ~/.local/bin/herbctl focus
+# the REGISTER REWIND (the o/s/t shuffle): the FLOAT register (the
+# lift/un-float toggle — the pseudo-fullscreen lift floats + fills, a
+# focused float returns to the tiling layer with its pre-lift record)
+# lives on Mod-s; the YANK register (the step-aside machine) moved to
+# Mod-x; the shift-up ladder took Mod-t. ModShift-x keeps the SEND
+# override.
+keyreg $Mod-s               spawn ~/.local/bin/herbctl focus
+keyreg $Mod-x               spawn ~/.local/bin/herbctl yank
 # ModShift-x: the SEND override (`herbctl yank --send`): the focused
 # window DRAGGED to the previously-used tag (use_previous + bring);
 # an empty source tag with no focused window opens the tag search
@@ -154,14 +152,9 @@ APPSWITCHER="rofi -modi windowcd -show windowcd -theme ${ROFITHEME}"
 # command selector lives on $Mod-c (`herbctl open`)
 keyreg $Mod-Return          spawn ~/.local/bin/herbctl new terminal
 
-# Mod-t: the STEP-ASIDE register (`herbctl yank` — was Mod-x): a
-# single-frame tag -> use_previous ONLY (any window count); a focused
-# float -> QUARTER-SIZE + centered + hand focus to the tiling layer,
-# NEVER un-floating; from tiling with floats -> focus the float layer
-# and UN-FLOAT the first available window; from tiling without floats
-# -> YANK (float + center in root + fit to the parent frame — the
-# pseudo-fullscreen root fill is Mod-x's) or tidy the empty frame.
-keyreg $Mod-t               spawn ~/.local/bin/herbctl yank
+# Mod-t: the SHIFT-UP register (swapped from ModShift-w — the w/s
+# pair's up-leg lives here now): the focused window shifts up a level.
+keyreg $Mod-t               spawn ~/.local/bin/herbctl shift up
 
 # tag switcher
 keyreg $ModCtrl-t           spawn ~/.local/bin/polyframes tags
