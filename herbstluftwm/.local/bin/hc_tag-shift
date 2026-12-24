@@ -1,0 +1,20 @@
+#!/bin/sh
+# hc_tag-shift <index-1-based> — the ModShift-index handler ($1 is the
+# 1-BASED list_tags position): the FOCUSED window is tagged to the tag
+# at <index> — `herbctl tag <index>` (the tag verb's known-position
+# shape) — WHEN that tag exists. The MISSING index falls to the
+# create-by-name flow: `herbctl open -w "herbctl find" "tmp-"` — the
+# tmp-prefilled word machine (type the unique suffix, or ctrl-backspace
+# word-by-word into the verb's completions).
+#
+# The check is RUNTIME (herbstclient reads the tag list each press):
+# the keybinds are never frozen at autostart time.
+
+i=${1:?}
+
+t=$(herbstclient attr "tags.by-index.$((i - 1)).name" 2>/dev/null) || t=
+
+if [ -n "$t" ]; then
+    exec herbctl tag "$i"
+fi
+exec herbctl open -w "herbctl find" "tmp-"
