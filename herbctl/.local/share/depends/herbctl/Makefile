@@ -122,7 +122,7 @@ rename-artifact:
 # dist ELF — a bare `>` write would destroy it through the link).
 wrapper:
 	@rm -f "$(ARTIFACT)"
-	@printf '#!/bin/sh\n# herbctl — the wrapper: the bun binary runs from $$HOME\n# (bun reads bunfig.toml from the cwd; session dirs inject theirs —\n# a preload line kills the compiled binary on spawn).\ncd "$$HOME" && exec "$$HOME/.local/share/herbctl/dist/herbctl" "$$@"\n' > "$(ARTIFACT)"
+	@printf '#!/bin/sh\n# herbctl — the wrapper: the bun binary runs from $$HOME\n# (bun reads bunfig.toml from the cwd; session dirs inject theirs —\n# a preload line kills the compiled binary on spawn). The CALLER'"'"'S\n# cwd rides HERBCTL_ORIG_CWD (the terminal verbs'"'"' launch-directory\n# fallback: -d beats it).\nHERBCTL_ORIG_CWD=$$PWD; export HERBCTL_ORIG_CWD\ncd "$$HOME" && exec "$$HOME/.local/share/herbctl/dist/herbctl" "$$@"\n' > "$(ARTIFACT)"
 	@chmod +x "$(ARTIFACT)"
 
 # prune — the legacy .bin names are gone: the deployed ELF is only

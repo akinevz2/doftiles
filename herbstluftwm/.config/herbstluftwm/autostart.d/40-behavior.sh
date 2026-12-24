@@ -27,6 +27,10 @@ herb rule focus=on
 herb rule windowtype~'_NET_WM_WINDOW_TYPE_(DIALOG|UTILITY|SPLASH)' floating=on
 herb rule class~'[Yy]ad' floating=on
 herb rule windowtype='_NET_WM_WINDOW_TYPE_DIALOG' focus=on
+# the graphical ASKPROMPT (sudo -A — dots-askpass' rofi window): the
+# prompt surfaces under the composite WM — float, focus, and the
+# urgent marker ALWAYS (the operator sees it arrive from anywhere)
+herb rule title~'Authentication required' floating=on focus=on urgent=on
 herb rule windowtype~'_NET_WM_WINDOW_TYPE_(NOTIFICATION|DOCK|DESKTOP)' manage=off focus=off
 
 herb rule class='pavucontrol' tag=volume

@@ -1,0 +1,18 @@
+#!/bin/sh
+# hc_prompt-park --offer — the PREFILLED terminal's one-command park:
+# after the seeded command runs once, the pane's prompt offers to close
+# or re-enter. Any key → exit 44 (the caller's prompt-command exits the
+# pane shell, the mux session dies, the terminal window closes);
+# RETURN (the empty read) → exit 0 (the shell re-enters and lives).
+#
+# The terminal-verb machines arm the offer via HERBCTL_PARK_PROMPT; the
+# bashrc hook responds to it with this script.
+case ${1:-} in
+    --offer)
+        printf '\n[herbctl] the seeded command ran — press any key to CLOSE THE TERMINAL, or RETURN to re-enter the shell\n\n'
+        IFS= read -rsn1 k
+        [ -z "$k" ] || exit 44
+        exit 0
+        ;;
+    *) echo "usage: hc_prompt-park --offer" >&2; exit 2 ;;
+esac

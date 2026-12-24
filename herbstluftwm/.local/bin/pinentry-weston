@@ -1,0 +1,31 @@
+#!/bin/sh
+# pinentry-weston — the gpg PINENTRY surface with the OPPOSITE display
+# behaviour: the prompt ALWAYS renders on the WSLg Weston (wayland) —
+# never on the X display under hlwm. Wire as the agent's pinentry
+# program (~/.gnupg/gpg-agent.conf: `pinentry-program <this path>`),
+# then `gpgconf --reload gpg-agent`. Presence checks: a weston socket
+# resolved (WAYLAND_DISPLAY, or the standard wayland-0 under
+# $XDG_RUNTIME_DIR / /run/user/<uid>) AND a wayland-capable pinentry
+# (pinentry-gnome3 first — its GTK honours WAYLAND_DISPLAY; the Qt
+# pinentry second).
+
+if [ -z "${WAYLAND_DISPLAY:-}" ]; then
+    for d in "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \
+             /run/user/$(id -u) \
+             /mnt/wslg/runtime-dir; do
+        if [ -S "$d/wayland-0" ]; then
+            WAYLAND_DISPLAY="wayland-0"
+            XDG_RUNTIME_DIR="$d"
+            export WAYLAND_DISPLAY XDG_RUNTIME_DIR
+            break
+        fi
+    done
+fi
+[ -n "${WAYLAND_DISPLAY:-}" ] || {
+    echo "pinentry-weston: no wayland socket — no weston prompt possible" >&2
+    exit 1
+}
+
+unset DISPLAY
+unset GDK_BACKEND QT_QPA_PLATFORMTHEME
+exec pinentry-gnome3 "$@" 2>/dev/null || exec pinentry-qt "$@"

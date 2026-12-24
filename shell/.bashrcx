@@ -155,3 +155,9 @@ case $- in *i*) _show_motd ;; esac
 # get() and the shared extensions (git identity, secrets, color aliases,
 # editor selection) live in ~/.shellx.rc — sourced above by both
 # ~/.bashrcx and ~/.zshrc.
+
+# the herbctl seeded-terminal park: ONE command, then the close/
+# re-enter offer (the lift machine arms HERBCTL_PARK_PROMPT per seed)
+if [ -n "${HERBCTL_PARK_PROMPT:-}" ]; then
+    PROMPT_COMMAND='if [ -z "${HERBCTL_PARKED:-}" ]; then HERBCTL_PARKED=1; export HERBCTL_PARKED; ~/.local/bin/hc_prompt-park --offer || exit 0; fi'"${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+fi

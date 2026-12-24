@@ -105,21 +105,14 @@ done
 # floats" conditional — it fails on an empty floating layer, falling
 # through to the alternatives (the failure is quieted in the
 # hc_send-error-daemon's QUIET_MATCH).
-keyreg $ModShift-w spawn ~/.local/bin/herbctl jump backward
+keyreg $ModShift-w cycle -1
 
 # ModShift-r: rotate the tree (>3 frames) or cycle frames forward; on
 # a single frame it cycles windows in the opposite direction of
 # ModShift-w.
 keyreg $ModCtrl-r spawn ~/.local/bin/herbctl rotate
 
-keyreg $Mod-e spawn ~/.local/bin/herbctl split new
-# Mod-e: the OVERLOADED explode — explodeFrame's prime implementation
-# on non-max frames AND on a solo frame (a solo max frame explodes:
-# the second frame spawns); a max tag with MULTIPLE frames traverses
-# (cycle_frame -1).
-
 # RESIZING
-keyreg $Mod-e spawn ~/.local/bin/herbctl jump backward
 keyreg $ModShift-j          resize down +$resizestep
 keyreg $ModShift-k          resize up +$resizestep
 keyreg $ModShift-l          resize right +$resizestep
@@ -130,11 +123,11 @@ keyreg $ModShift-Right      resize right +$nudgestep
 
 herb set default_direction_external_only 1
 
-# the comma/period family: fine frame resize (shift) and floating
-# window shift (ctrl) — a TILED focused window LIFTS OFF first (the
-# Mod-x float, `herbctl focus`), then the action runs; the shift
-# register falls to the nudgestep width shrink on an edge-refused
-# shift (hc_float-resize / hc_float-shift)
+# the comma/period family: fine floating resize (shift) and the
+# intelligent floating shift+resize (ctrl) — a TILED focused window
+# LIFTS OFF first (the Mod-x float, `herbctl lift`), then the action
+# runs; the shift register falls to the nudgestep width shrink on an
+# edge-refused shift (hc_float-resize / hc_float-shift)
 keyreg $ModShift-comma       spawn ~/.local/bin/hc_float-resize left $resizestep
 keyreg $ModShift-period      spawn ~/.local/bin/hc_float-resize right $resizestep
 keyreg $ModCtrl-comma      spawn ~/.local/bin/hc_float-shift right $resizestep

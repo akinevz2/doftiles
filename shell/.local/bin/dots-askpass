@@ -28,7 +28,22 @@ PROMPT="${1:-sudo password}"
 
 DISPLAY_OK() { DISPLAY="$1" timeout 2 xdpyinfo >/dev/null 2>&1; }
 
-# WSLg route: pin Weston's :0 (the polkit prompt's display)
+# THE X-WM ROUTE FIRST (2026-12-24 ruling): the sudo prompt ALWAYS
+# renders on the X display under hlwm — the inherited DISPLAY (the WM's
+# screen) with the themed rofi; presence-checked via xdpyinfo. The
+# Weston route is the FALLBACK only (the WM's display not answering).
+# The matching hlwm RULE (40-behavior) makes the prompt window float,
+# urgent and focused under the composite WM.
+if [ -n "${DISPLAY:-}" ] && DISPLAY_OK "$DISPLAY"; then
+    export GTK_THEME="${GTK_THEME:-HlwmAccessible}"
+    if command -v rofi >/dev/null 2>&1; then
+        exec rofi -password -dmenu -theme ~/.config/rofi/hlwm.rasi \
+            -normal-window -p "$PROMPT" 2>/dev/null
+    fi
+fi
+
+# the Weston fallback route: pin Weston's :0 (the polkit prompt's
+# display) — only when the WM's display is not answering
 if [ -d /mnt/wslg ] && DISPLAY_OK ":0"; then
     export DISPLAY=:0
     unset WAYLAND_DISPLAY
@@ -49,9 +64,5 @@ if [ -d /mnt/wslg ] && DISPLAY_OK ":0"; then
     exit 1
 fi
 
-# the X-WM route: rofi themed like the WM
-command -v rofi >/dev/null 2>&1 || {
-    echo "dots-askpass: no rofi — no graphical prompt possible" >&2
-    exit 1
-}
-exec rofi -password -dmenu -theme ~/.config/rofi/hlwm.rasi -p "$PROMPT"
+echo "dots-askpass: no display answering — no graphical prompt possible" >&2
+exit 1
