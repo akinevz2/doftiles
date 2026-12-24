@@ -14,16 +14,9 @@ keyreg $Mod-w spawn ~/.local/bin/herbctl jump forward
 # bare cycle_frame fallback last. Focus-only, never layout
 # modification.
 
-# ModShift-w: mirror of Mod-w's register — the shift-up ladder: first
-# tries shifting the window up (--level=all); when there is
-# nothing above, with >1 window in the focused frame it cycles -1,
-# otherwise it tries cycle_frame, then falls through to rotating the
-# frame tree.
-keyreg $ModShift-w spawn ~/.local/bin/herbctl shift up
+# ModShift-w: the BACKWARDS cycle (jump backward — cycle -1 / cycle_frame -1, the opposite cycle of Mod-w's +1 forward).
 
-keyreg $ModShift-s spawn ~/.local/bin/herbctl shift down
-
-keyreg $ModShift-d spawn ~/.local/bin/herbctl jump dedeck
+keyreg $ModShift-d spawn ~/.local/bin/herbctl deck -r
 
 keyreg $Mod-d spawn ~/.local/bin/herbctl jump deck
 
@@ -112,14 +105,14 @@ done
 # floats" conditional — it fails on an empty floating layer, falling
 # through to the alternatives (the failure is quieted in the
 # hc_send-error-daemon's QUIET_MATCH).
-keyreg $ModShift-w spawn ~/.local/bin/herbctl jump south
+keyreg $ModShift-w spawn ~/.local/bin/herbctl jump backward
 
 # ModShift-r: rotate the tree (>3 frames) or cycle frames forward; on
 # a single frame it cycles windows in the opposite direction of
 # ModShift-w.
 keyreg $ModCtrl-r spawn ~/.local/bin/herbctl rotate
 
-keyreg $Mod-e spawn ~/.local/bin/herbctl jump backward
+keyreg $Mod-e spawn ~/.local/bin/herbctl split new
 # Mod-e: the OVERLOADED explode — explodeFrame's prime implementation
 # on non-max frames AND on a solo frame (a solo max frame explodes:
 # the second frame spawns); a max tag with MULTIPLE frames traverses

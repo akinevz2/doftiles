@@ -152,9 +152,9 @@ APPSWITCHER="rofi -modi windowcd -show windowcd -theme ${ROFITHEME}"
 # command selector lives on $Mod-c (`herbctl open`)
 keyreg $Mod-Return          spawn ~/.local/bin/herbctl new terminal
 
-# Mod-t: the SHIFT-UP register (swapped from ModShift-w — the w/s
-# pair's up-leg lives here now): the focused window shifts up a level.
-keyreg $Mod-t               spawn ~/.local/bin/herbctl shift up
+# Mod-t: the FLOAT register (the LIFT verb — renamed from "focus":
+# the machine SOLOs the window, resizing to the tag root).
+keyreg $Mod-t               spawn ~/.local/bin/herbctl lift
 
 # tag switcher
 keyreg $ModCtrl-t           spawn ~/.local/bin/polyframes tags
@@ -204,7 +204,12 @@ keyreg $ModCtrl-a spawn ~/.local/bin/herbctl shift left
 keyreg $ModCtrl-e spawn ~/.local/bin/herbctl shift right
 # split-auto + the tile register: one verb now (the former
 # `chain . split auto . spawn hc_tile` register)
-keyreg $ModShift-e           spawn ~/.local/bin/herbctl split new
+# the tag/explode reshuffle ($Mod-s = the SPLIT (the explode machine,
+# was Mod-e's); $Mod-e = the split-new tile (was ModShift-e's);
+# $ModShift-e = the empty-frame removal / the tile compound)
+keyreg $Mod-s spawn ~/.local/bin/herbctl frame explode
+keyreg $Mod-e spawn ~/.local/bin/herbctl split new
+keyreg $ModShift-e or . and . compare tags.focus.tiling.focused_frame.client_count = 0 . remove , spawn ~/.local/bin/herbctl tile
 
 # split into direction
 keyreg $Mod-v spawn ~/.local/bin/herbctl frame right --cycle

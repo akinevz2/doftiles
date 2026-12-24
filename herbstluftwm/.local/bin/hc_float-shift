@@ -25,7 +25,7 @@ rstep=${2:?}
 
 f=$(herbstclient attr clients.focus.floating 2>/dev/null) || f=false
 if [ "$f" != "true" ]; then
-    herbctl focus
+    herbctl lift
     t=0
     while [ "$t" -lt 40 ]; do
         sleep 0.1
