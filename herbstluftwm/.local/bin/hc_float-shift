@@ -5,8 +5,11 @@
 # hlwm's floating `shift` TELEPORTS (half-screen jumps) once the
 # window is against the tag boundary — so the boundary is checked from
 # the geometry BEFORE the shift: a window already flush with the tag
-# edge SHRINKS its width by the nudgestep (the failed side's opposite
-# edge pulls in) instead of jumping.
+# edge GROWS by the nudgestep (the failed side's opposite edge moves
+# out — the Width Grows; ModShift's register is the shrink) instead of
+# jumping. The mutating rungs run under the hlwm LOCK (hooks
+# suppressed, atomic) and WITHOUT exec — exec would terminate the
+# script with the lock still held.
 d=${1:?}
 nudge=${2:?}
 
@@ -15,6 +18,7 @@ if [ "$f" != "true" ]; then
     herbctl focus
 fi
 
+herbstclient lock
 x=$(herbstclient attr clients.focus.x 2>/dev/null) || x=0
 w=$(herbstclient attr clients.focus.width 2>/dev/null) || w=0
 monx=$(herbstclient attr monitors.focus.x 2>/dev/null) || monx=0
@@ -23,14 +27,19 @@ monw=$(herbstclient attr monitors.focus.width 2>/dev/null) || monw=0
 case $d in
     left)
         if [ "$x" -le "$monx" ]; then
-            exec herbstclient resize right +"$nudge"
+            herbstclient resize right +"$nudge"
+        else
+            herbstclient shift left
         fi
-        exec herbstclient shift left
         ;;
     *)
         if [ $((x + w)) -ge $((monx + monw)) ]; then
-            exec herbstclient resize left +"$nudge"
+            herbstclient resize left +"$nudge"
+        else
+            herbstclient shift right
         fi
-        exec herbstclient shift right
         ;;
 esac
+rc=$?
+herbstclient unlock
+exit $rc

@@ -145,5 +145,5 @@ herb set default_direction_external_only 1
 # shift (hc_float-resize / hc_float-shift)
 keyreg $ModShift-comma       spawn ~/.local/bin/hc_float-resize left $resizestep
 keyreg $ModShift-period      spawn ~/.local/bin/hc_float-resize right $resizestep
-keyreg $ModCtrl-comma      spawn ~/.local/bin/hc_float-shift left $nudgestep
-keyreg $ModCtrl-period     spawn ~/.local/bin/hc_float-shift right $nudgestep
+keyreg $ModCtrl-comma      spawn ~/.local/bin/hc_float-shift right $nudgestep
+keyreg $ModCtrl-period     spawn ~/.local/bin/hc_float-shift left $nudgestep

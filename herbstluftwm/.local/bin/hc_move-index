@@ -1,9 +1,15 @@
 #!/bin/sh
-# hc_move-index <index-1-based> — the ModShift-index handler: the
+# hc_move-index <index-1-based> — the ModCtrl-index handler: the
 # focused window MOVES to the tag at <index> and the VIEW FOLLOWS it —
 # `move_index` on the 0-based position, then `use_index` to the same
 # tag. No allocation step (the tag verb's named allocation is the
-# ModCtrl-index shape, hc_tag-shift — its create-by-name fallback the
-# tmp- word machine).
+# ModShift-index shape, hc_uptag-index — its create-by-name fallback
+# the tag-prefilled word machine). The pair runs under the hlwm LOCK
+# (hooks suppressed, the two calls atomic) and WITHOUT exec — an exec
+# would terminate this script before the unlock releases the lock.
 i=${1:?}
-herbstclient move_index "$((i - 1))" && herbstclient use_index "$((i - 1))"
+
+herbstclient lock
+herbstclient move_index "$((i - 1))"
+herbstclient use_index "$((i - 1))"
+herbstclient unlock
