@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# hc_command-register — add to the WM-command registry
+# (~/.config/herbstluftwm/aliases.list — the ONE source of truth for
+# the `herbctl open` palette; no reload needed, the palette reads it
+# per run). The counterpart of hc_command-unregister.
+#
+#   hc_command-register <name> [command...]
+#
+#   - with a COMMAND: an ALIAS row (`name command...`) — the palette
+#     launches the mapped line
+#   - without: an EXECUTABLE INCLUSION row (`name`) — the deployed
+#     script/binary lists under its own name (it must resolve on PATH)
+#
+# The identifier's prefix decides its category in the list: an hc_*
+# name sorts into the utilities group (shipped or not); any other
+# name lands in the user-inclusions group at the tail.
+#
+# THE CHECK (the argument contract — everything is validated BEFORE
+# the registry is touched):
+#   - the name matches the registry's rule: lowercase KEBAB-CASE
+#     (never a trailing dash)
+#   - NO EXCLUSION already owns the name (unregister the exclusion
+#     first — an included and excluded name at once is undefined)
+#   - with a command: its FIRST WORD resolves (command -v); without
+#     one: the name itself resolves on PATH
+# An existing row with the same name is UPDATED (re-register = edit).
+
+set -euo pipefail
+
+REGISTRY="${HOME}/.config/herbstluftwm/aliases.list"
+
+usage() {
+	echo "usage: hc_command-register <name> [command...]" >&2
+	exit 2
+}
+
+[ "$#" -ge 1 ] || usage
+name=$1
+shift
+
+case $name in
+	[a-z][a-z0-9-]*) [ "${name%-*}" = "$name" ] || {
+		echo "hc_command-register: not kebab-case (no trailing dash): $name" >&2
+		exit 1
+	} ;;
+	*) echo "hc_command-register: the name MUST be lowercase kebab-case: $name" >&2
+		exit 1 ;;
+esac
+
+if [ -f "$REGISTRY" ] && grep -Eq "^!${name}[[:space:]]*$" "$REGISTRY"; then
+	echo "hc_command-register: '$name' is EXCLUDED in the registry" >&2
+	echo "  — hc_command-unregister the exclusion line first" >&2
+	exit 1
+fi
+
+cmd=$*
+if [ -n "$cmd" ]; then
+	first=${cmd%% *}
+	if ! command -v -- "$first" >/dev/null 2>&1; then
+		echo "hc_command-register: the command's first word does not resolve: '$first'" >&2
+		exit 1
+	fi
+elif ! command -v -- "$name" >/dev/null 2>&1; then
+	echo "hc_command-register: no command given and nothing executable" >&2
+	echo "  resolves as '$name' on PATH (an exclusion re-include: hc_command-unregister first)" >&2
+	exit 1
+fi
+
+mkdir -p "$(dirname -- "$REGISTRY")"
+touch -- "$REGISTRY"
+# drop the previous row for this name (re-register), then append
+tmp=$(mktemp)
+grep -Ev "^(${name}[[:space:]]|${name}[[:space:]]*=|!${name}[[:space:]]*$)" "$REGISTRY" >"$tmp" || true
+printf '%s\t%s\n' "$name" "$cmd" | sed -e 's/[[:space:]]*$//' >>"$tmp"
+mv -- "$tmp" "$REGISTRY"
+echo "hc_command-register: registered ${name}${cmd:+ -> $cmd}"

@@ -1,0 +1,87 @@
+# aliases.list — THE WM-command REGISTRY: the ONE source of truth for
+# the `herbctl open` palette. When this file is ABSENT, the palette
+# initialises to just `herbctl`; with it here, the palette carries
+# EXACTLY what it lists — no PATH scan.
+#
+# Rows (one per line; '#' lines and blanks are skipped):
+#
+#   name command args...     an ALIAS: listed; launching runs the
+#                            mapped command line (a trailing argument
+#                            the user types rides along)
+#   name                     an EXECUTABLE inclusion: the deployed
+#                            script/binary lists under its own name
+#   !name                    an EXCLUSION: the deployed executable is
+#                            hidden from the listing (the file stays)
+#                            and a typed selection still resolves it
+#
+# The naming rule: lowercase KEBAB-CASE identifiers (never a trailing
+# dash). AN hc_* PREFIXED INCLUSION SORTS INTO THE UTILITIES GROUP —
+# whether the project ships it or not; any other identifier lands in
+# the user-inclusions group at the tail. The prefix choice is where
+# the registration lives in the list.
+#
+# Managing (the manager pair — also palette entries):
+#   hc_command-register <name> [command...]     check first, add/update
+#   hc_command-unregister <name>                check first: drop an
+#                            alias row, or EXCLUDE a deployed script
+#   Manual edits stay legal — the format discipline is all there is.
+
+# ── the SHIPPED hc_* utilities (the seeded set; the review/prune
+#    obligation lives HERE now — a row deleted here takes the script
+#    out of the palette without touching the stow-owned file) ──────
+hc_bounce
+hc_clean_max-tag
+hc_command-register
+hc_command-unregister
+hc_config-save
+hc_config-status
+hc_config-sync
+hc_connect-workstation
+hc_context-recall
+hc_current
+hc_deco_margins
+hc_detect-resolution
+hc_dismiss-notifs
+hc_dunst-action
+hc_dunst-dismiss
+hc_dunst-pop
+hc_dunst-pop-all
+hc_extend
+hc_filemanager
+hc_frameout
+hc_full_focus
+hc_get-clients
+hc_get-frame-path
+hc_get-frame-selection
+hc_get-visible-clients
+hc_load
+hc_maximize
+hc_maximize-daemon
+hc_move
+hc_notify
+hc_peek
+hc_register
+hc_reload-theme
+hc_reload_hook
+hc_reminders-add
+hc_reminders-manage
+hc_remove-tag
+hc_reset-workspaces
+hc_reveal
+hc_save-context
+hc_send-error
+hc_send-error-daemon
+hc_session-logoff
+hc_set-timer
+hc_show
+hc_silly-window
+hc_time-toggle
+hc_unmaximize
+hc_unregister
+hc_wake-workstation
+
+# ── the REGISTRY ALIASES (the retired shim names, mapped to verbs) ──
+hc_remove	herbctl remove --free
+hc_hidden	herbctl hidden
+
+# ── the USER INCLUSIONS (non-hc_* identifiers list at the tail) ─────

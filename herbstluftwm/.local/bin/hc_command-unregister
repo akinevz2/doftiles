@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# hc_command-unregister — remove from the WM-command registry
+# (~/.config/herbstluftwm/aliases.list — the ONE source of truth for
+# the `herbctl open` palette). The counterpart of hc_command-register.
+#
+#   hc_command-unregister <name>
+#
+# Three shapes, first match wins:
+#   1. an ALIAS or PLAIN INCLUSION row exists -> the row drops
+#   2. the name is deployed as an hc_* EXECUTABLE on PATH (a shipped
+#      or locally-registered script the dots stow owns) -> an
+#      EXCLUSION row (`!name`) is added INSTEAD: the palette hides it
+#      while the file stays (efficient — no stow unlink, no dots edit).
+#      Re-include with a bare `hc_command-register <name>`.
+#   3. an EXCLUSION row exists alone -> it drops (the undo shape)
+# else: exit 1.
+#
+# THE CHECK (the argument contract): one valid kebab-case argument;
+# every state change only after the check passes.
+
+set -euo pipefail
+
+REGISTRY="${HOME}/.config/herbstluftwm/aliases.list"
+
+usage() {
+	echo "usage: hc_command-unregister <name>" >&2
+	exit 2
+}
+
+[ "$#" -eq 1 ] || usage
+name=$1
+
+case $name in
+	[a-z][a-z0-9-]*) [ "${name%-*}" = "$name" ] || {
+		echo "hc_command-unregister: not kebab-case (no trailing dash): $name" >&2
+		exit 1
+	} ;;
+	*) echo "hc_command-unregister: the name MUST be lowercase kebab-case: $name" >&2
+		exit 1 ;;
+esac
+
+row_of() { grep -E "^${name}[[:space:]]" "$REGISTRY" 2>/dev/null || true; }
+
+if [ -f "$REGISTRY" ] && [ -n "$(row_of)" ]; then
+	# 1. an alias/inclusion row: drop it
+	tmp=$(mktemp)
+	grep -Ev "^${name}[[:space:]]" "$REGISTRY" >"$tmp" || true
+	mv -- "$tmp" "$REGISTRY"
+	echo "hc_command-unregister: unregistered $name"
+	exit 0
+fi
+
+if resolved=$(command -v -- "$name"); then
+	# 2. a DEPLOYED executable: exclude it from the palette
+	#    (efficient: a registry edit, the file stays owned by stow)
+	mkdir -p "$(dirname -- "$REGISTRY")"
+	touch -- "$REGISTRY"
+	printf '!%s\n' "$name" >>"$REGISTRY"
+	echo "hc_command-unregister: excluded $name ($resolved) — the file stays, the palette hides it"
+	echo "  (re-include with: hc_command-register $name)"
+	exit 0
+fi
+
+if [ -f "$REGISTRY" ] && grep -Eq "^!${name}[[:space:]]*$" "$REGISTRY"; then
+	# 3. an exclusion alone: drop it (the undo)
+	tmp=$(mktemp)
+	grep -Ev "^!${name}[[:space:]]*$" "$REGISTRY" >"$tmp" || true
+	mv -- "$tmp" "$REGISTRY"
+	echo "hc_command-unregister: unregistered the exclusion of $name"
+	exit 0
+fi
+
+echo "hc_command-unregister: nothing to unregister: $name (not in the registry, not on PATH)" >&2
+exit 1
