@@ -39,6 +39,12 @@ UnsetEnvironment=WAYLAND_DISPLAY
 # unit each boot while the WM needed localhost:0.0).
 ExecStartPre=/bin/sh -c 'systemctl --user unset-environment DISPLAY'
 ExecStart=/bin/sh -c 'exec %h/.local/bin/on-deploy detect-server --persist-to-systemd'
+# NATIVE MODE: WSLg's Xwayland comes up at its 640x480 fallback when it
+# restarts ahead of the session (the WM then mirrors the tiny mode).
+# Right after the server is resolved, pin every connected output to its
+# preferred (native) mode — see xrandr-preferred. Failures must NOT
+# gate the session (best-effort), hence the trailing true.
+ExecStartPost=/bin/sh -c 'exec %h/.local/bin/xrandr-preferred || true'
 # WSLg AUDIO: the WSLg PulseAudio server is reachable only through its
 # socket (unix:/mnt/wslg/PulseServer) — the default client route
 # ($XDG_RUNTIME_DIR/pulse/native -> /mnt/wslg/runtime-dir/pulse) is

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# xrandr-preferred — set the PREFERRED (native) mode on every connected output.
+#
+# Wire-in: check-x-server.service ExecStartPost. WSLg's Xwayland comes
+# up at its 640x480 fallback when it (re)starts ahead of the session,
+# so the WM session would otherwise render at the tiny mode until a
+# manual xrandr. This probes the reachable X server exactly like
+# on-deploy detect-server does (inherited $DISPLAY, then the
+# conventional addresses) and pins each connected output to its
+# preferred mode — idempotent (already-correct outputs are skipped by
+# the X server).
+set -u
+
+# ---- resolve a reachable X server (same probe order as detect-server)
+DISP=""
+for d in "${DISPLAY:-}" :0 :1 localhost:0.0 localhost:1.0; do
+    [ -n "$d" ] || continue
+    if xrandr --display "$d" >/dev/null 2>&1 ; then
+        DISP=$d
+        break
+    fi
+done
+[ -n "$DISP" ] || exit 0
+
+# ---- pin every connected output to its preferred mode
+# (--verbose marks the preferred mode line with "preferred"; the mode
+# name is the first token of that line)
+exit_status=0
+while IFS= read -r out ; do
+    out=${out%% *}
+    [ -n "$out" ] || continue
+    mode=$(xrandr --verbose --display "$DISP" 2>/dev/null | awk -v o="$out" '
+        index($0, o " connected") { f = 1 ; next }
+        f && / connected/         { exit }
+        f && / preferred/         { print $1 ; exit }')
+    if [ -n "$mode" ] ; then
+        xrandr --display "$DISP" --output "$out" --mode "$mode" || exit_status=1
+    fi
+done < <(xrandr --display "$DISP" 2>/dev/null | awk '/ connected/ { print $1 }')
+
+exit $exit_status
