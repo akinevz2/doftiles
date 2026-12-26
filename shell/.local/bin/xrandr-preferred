@@ -1,41 +1,137 @@
 #!/usr/bin/env bash
-# xrandr-preferred — set the PREFERRED (native) mode on every connected output.
+# xrandr-preferred — pin every connected output of the session X server
+# to its NATIVE mode.
 #
-# Wire-in: check-x-server.service ExecStartPost. WSLg's Xwayland comes
-# up at its 640x480 fallback when it (re)starts ahead of the session,
-# so the WM session would otherwise render at the tiny mode until a
-# manual xrandr. This probes the reachable X server exactly like
-# on-deploy detect-server does (inherited $DISPLAY, then the
-# conventional addresses) and pins each connected output to its
-# preferred mode — idempotent (already-correct outputs are skipped by
-# the X server).
+# Wire-in: check-x-server.service ExecStartPost. A restarted X server
+# can come up at a fallback mode (WSLg's Xwayland notoriously drops to
+# 640x480), so the WM session would otherwise render tiny until a
+# manual xrandr. This probes the reachable X server and pins each
+# connected output to its native mode.
+#
+# The rule is EVIDENCE-BASED, per output type — never blind trust:
+#
+#   system                     native-size authority
+#   -------------------------- -------------------------------------
+#   WSLg, session server (:1,  the SAME resolution as WSLg's own
+#   Xwayland, outputs          system Xwayland (:0): rdp-0 carries
+#   XWAYLAND*)                 the LIVE RDP display size (e.g.
+#                              2256x1504 current+preferred) — the
+#                              session server's synthetic mode list
+#                              LIES (it offers e.g. 5120x2880 as
+#                              "preferred", which crops the desktop —
+#                              observed). weston.log's last head
+#                              size is the fallback when :0 is gone.
+#   physical Xorg (EDID)       the monitor's preferred mode
+#   Xephyr / VcXsrv / other    NOTHING — the size the server was
+#   virtual servers            started at IS the native size; forcing
+#                              a mode would crop or stretch it
+#
+# Every probe is bounded (timeout) — an unresponsive localhost:6000
+# (bind-ghosted, see check-x-server.service) must never hang the unit.
+# Idempotent: an output already at its authoritative mode is skipped.
+
 set -u
 
-# ---- resolve a reachable X server (same probe order as detect-server)
+XR() { timeout 3 xrandr "$@" 2>/dev/null ; }
+
+# ---- resolve a reachable X server. Order mirrors detect-server but
+# unix-sockets-first: inherited $DISPLAY, then :1 (the session
+# convention), :0, and the localhost TCP addresses last. :1 precedes
+# :0 — on WSLg :0 is WSLg's OWN system Xwayland, NOT the session
+# server (check-x-server.service documents why locking onto :0 is
+# wrong).
 DISP=""
-for d in "${DISPLAY:-}" :0 :1 localhost:0.0 localhost:1.0; do
+for d in "${DISPLAY:-}" :1 :0 localhost:0.0 localhost:1.0; do
     [ -n "$d" ] || continue
-    if xrandr --display "$d" >/dev/null 2>&1 ; then
+    if timeout 3 xrandr --display "$d" >/dev/null 2>&1 ; then
         DISP=$d
         break
     fi
 done
 [ -n "$DISP" ] || exit 0
 
-# ---- pin every connected output to its preferred mode
-# (--verbose marks the preferred mode line with "preferred"; the mode
-# name is the first token of that line)
+# ---- WSLg authority #1: the LIVE head geometry of WSLg's system
+# Xwayland (:0) — its connected outputs carry the physical RDP size
+system_head() {
+    timeout 3 xrandr -q --display :0 2>/dev/null |
+        awk '/ connected/ { print $3 }' | head -1
+}
+
+# ---- WSLg authority #2 (fallback when :0 is gone): weston.log's last
+# rdprail head mode ("NEW width:W, height:H" — the most recent line
+# wins, a live RDP resize rewrites the head)
+wslg_head() {
+    awk '
+        match($0, /NEW width:[0-9]+, height:[0-9]+/) {
+            w = h = 0
+            if (match($0, /width:[0-9]+/))  w = substr($0, RSTART + 6, RLENGTH - 6)
+            if (match($0, /height:[0-9]+/)) h = substr($0, RSTART + 7, RLENGTH - 7)
+            if (w > 0 && h > 0) print w "x" h
+        }' /mnt/wslg/weston.log 2>/dev/null | tail -1
+}
+
+# a connected output whose name starts with XWAYLAND is Xwayland's
+# synthetic RANDR: its own preferred mode is generated, not physical
+synthetic_output() {
+    case $1 in
+        XWAYLAND*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# add WxH to the output's mode list if the synthetic list lacks it;
+# echo the mode name to use
+ensure_mode() { # out WxH
+    local out=$1 want=$2 w=${2%x*} h=${2#*x}
+    if XR -q --display "$DISP" | awk -v o="$out" -v w1="$want" -v w2="${want}_60" '
+        index($0, o " connected") { f = 1 ; next }
+        f && / connected/         { exit }
+        f && ($1 == w1 || $1 == w2) { print $1 ; found = 1 ; exit }
+        END { exit ! found }' ; then
+        return 0
+    fi
+    XR --display "$DISP" --newmode "${want}_60" \
+        $(($w * h * 6 / 100)) $w $w $(($w + 200)) $(($w + 420)) \
+        $h $(($h + 5)) $(($h + 10)) $(($h + 45)) -hsync +vsync || true
+    XR --display "$DISP" --addmode "$out" "${want}_60" || true
+    echo "${want}_60"
+}
+
+current_mode() { # out — the token of the mode currently marked '*'
+    XR -q --display "$DISP" | awk -v o="$out" '
+        index($0, o " connected") { f = 1 ; next }
+        f && / connected/         { exit }
+        f && /\*/                 { print $1 }'
+}
+
+# ---- pin each connected output
 exit_status=0
+wslg=$(wslg_head)
 while IFS= read -r out ; do
     out=${out%% *}
     [ -n "$out" ] || continue
-    mode=$(xrandr --verbose --display "$DISP" 2>/dev/null | awk -v o="$out" '
-        index($0, o " connected") { f = 1 ; next }
-        f && / connected/         { exit }
-        f && / preferred/         { print $1 ; exit }')
-    if [ -n "$mode" ] ; then
-        xrandr --display "$DISP" --output "$out" --mode "$mode" || exit_status=1
+
+    # resolve the authoritative target — or none (leave untouched)
+    if synthetic_output "$out" ; then
+        want=$(system_head)
+        [ -n "$want" ] || want=$wslg
+        [ -n "$want" ] || continue                  # no evidence, no trust
+        mode=$(ensure_mode "$out" "$want")
+    else
+        # physical output: the EDID-preferred mode is authoritative
+        mode=$(XR --verbose --display "$DISP" | awk -v o="$out" '
+            index($0, o " connected") { f = 1 ; next }
+            f && / connected/         { exit }
+            f && / preferred/         { print $1 ; exit }')
     fi
-done < <(xrandr --display "$DISP" 2>/dev/null | awk '/ connected/ { print $1 }')
+    [ -n "$mode" ] || continue
+
+    # skip when already there (plain name or its _60 suffix form)
+    cur=$(current_mode "$out")
+    if [ "$cur" = "$mode" ] || [ "${cur%_60}" = "${mode%_60}" ] ; then
+        continue
+    fi
+    XR --display "$DISP" --output "$out" --mode "$mode" || exit_status=1
+done < <(XR --display "$DISP" | awk '/ connected/ { print $1 }')
 
 exit $exit_status
