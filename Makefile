@@ -181,9 +181,13 @@ DEPS_MAKEFILE = -C $(CURDIR)/$(1) --no-print-directory -f \
 #   on-deploy       the on-deploy binary build (→ built + stow-linked)
 #   dep-trust       the trust sweep of every adapter declaring a trust:
 #   dep-install     the on-deploy depends --install walk
+# dzn is OPT-IN (the GPU-Vulkan experiment for the stronger desktop —
+# never in the mainline walk): make dep-toolchains DZN=1 builds it;
+# plain rebuilds stay off it (its sudo/apt deps step breaks WSL hosts
+# without the grant).
 dep-toolchains:
 	@echo "depends: toolchain metapackages"
-	@for tc in bun rustup dzn; do \
+	@for tc in bun rustup $(if $(filter 1,$(DZN)),dzn); do \
 		mf="depends/.local/share/depends/$$tc/Makefile"; \
 		if [ -f "$$mf" ]; then \
 			$(MAKE) -C depends --no-print-directory -f ".local/share/depends/$$tc/Makefile" build || exit 1; \

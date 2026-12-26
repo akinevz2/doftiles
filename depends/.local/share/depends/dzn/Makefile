@@ -35,7 +35,7 @@ ICD     := $(BUILD)/mesa-26.0.3/build-dzn/src/microsoft/vulkan/dzn_icd.x86_64.js
 SO      := $(BUILD)/mesa-26.0.3/build-dzn/src/microsoft/vulkan/libvulkan_dzn.so
 
 DEFAULT_GOAL := build
-.PHONY: build install install-source uninstall status toolchain trust
+.PHONY: build deps install install-source uninstall status toolchain trust
 
 deps:
 	@bash -c 'test 0 = $$(id -u) || sudo -v' 2>/dev/null \
@@ -50,7 +50,7 @@ build install-source:
 	@if [ -f "$(SO)" ] && [ "$(FORCE)" != "1" ]; then \
 		echo "dzn: built ($(SO) exists; FORCE=1 rebuilds)"; \
 	else \
-		$(MAKE) --no-print-directory deps || exit 1; \
+		$(MAKE) --no-print-directory -f .local/share/depends/dzn/Makefile deps || exit 1; \
 		echo "dzn: apt source mesa (the installed lib version's source)..."; \
 		mkdir -p $(BUILD) && cd $(BUILD) && rm -rf mesa-26.0.3 && apt-get source mesa \
 			|| { echo "dzn: apt source FAILED (deb-src missing? run: make -C $$(cd $(BUILD)/.. && pwd)/.. 2>/dev/null; dzn deps ran above)" >&2; exit 1; }; \
