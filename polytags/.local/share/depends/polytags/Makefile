@@ -78,9 +78,14 @@ deps-install: deps-dir
 # package root it leaks a node_modules/ there, which stow then folds
 # into $HOME (the 2026-11-06 recurrence)
 bun-hooks:
-	@if [ "$(FORCE)" = "1" ] || [ ! -x "$(SUB_DIR)/node_modules/bun/bin/bun.exe" ]; then \
+	@if [ "$(FORCE)" = "1" ]; then \
 		cd "$(SUB_DIR)" && node node_modules/bun/install.js 2>/dev/null || \
-			{ echo "polytags: node missing — the nested bun install hook was skipped" >&2; exit 1; }; \
+			{ echo "polytags: the nested bun install hook FAILED (node missing or node_modules/bun absent)" >&2; exit 1; }; \
+	elif [ ! -d "$(SUB_DIR)/node_modules/bun" ]; then \
+		echo "polytags: the bun package is not in the tree (optional peer) — the hook has nothing to link"; \
+	elif [ ! -x "$(SUB_DIR)/node_modules/bun/bin/bun.exe" ]; then \
+		cd "$(SUB_DIR)" && node node_modules/bun/install.js 2>/dev/null || \
+			{ echo "polytags: the nested bun install hook was skipped" >&2; exit 1; }; \
 	else \
 		echo "polytags: bun install hook up to date (FORCE=1 to re-run)"; \
 	fi
