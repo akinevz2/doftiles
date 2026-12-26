@@ -114,3 +114,7 @@ poolside/.config/poolside/credentials.json
 # un-ignores exports.d fragments says; examples and the README are tracked.
 env.d/.local/share/exports.d/*.env
 !env.d/.local/share/exports.d/*.example
+
+# runtime stow state (on-deploy keeps the live list in $HOME;
+# repo copies would real-file-collide in $HOME every restow)
+.local/share/doftiles/
