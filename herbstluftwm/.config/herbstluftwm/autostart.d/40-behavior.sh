@@ -21,6 +21,17 @@ herb set gapless_grid on
 herb set pseudotile_center_threshold 25
 herb set update_dragged_clients off
 
+# MOUSE (restored from the pre-split autostart — dropped in d4de0b43's
+# fragment split: Mod+Button3 resize etc. hlwm binds these natively,
+# they just need the mousebind declarations back)
+herb mouseunbind --all
+herb mousebind $Mod-Button1 move
+herb mousebind $Mod-Button2 zoom
+herb mousebind $Mod-Button3 resize
+# scroll wheel: cycle windows within current frame (up = next, down = previous)
+herb mousebind $Mod-Button4 call cycle -1
+herb mousebind $Mod-Button5 call cycle +1
+
 # RULES
 herb unrule -F
 herb rule focus=on
