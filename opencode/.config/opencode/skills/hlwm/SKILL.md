@@ -367,3 +367,38 @@ Placement rules (learned 2026-12-11):
 - Never close a stray float with raw herbstclient (the orchestrate
   contract, rule 3): close only through the herbctl guard, minimize it
   (`herbctl vanish`), or leave it and flag it to the user.
+
+## 11. Launching a tiling terminal (the agent's spawn ORDER)
+
+When the agent launches an interactive/app terminal from a session, the
+operations are ORDERED — each step depends on the one before it:
+
+1. **Focus the preferred landing frame FIRST.** Prefer the largest
+   VISIBLE frame that is NOT the focused one (the WM tiles the new
+   client into the focused frame by default — arriving in a large
+   non-focused frame is what "most preferred" means). On a
+   single-frame workspace, spawn a new frame (split) so the terminal
+   arrives beside the orchestrator. `herbctl tile` is permitted here
+   when no unfocused frame is available (the explicit-wid landing
+   verb, section 10).
+2. **Lock the WM** (`herbstclient lock`) BEFORE the spawn — the lock
+   suppresses hook replay and holds frame focus for the spawn window.
+3. **Spawn via `herbstclient spawn`** — it performs the correct
+   timing with respect to the lock (the child launches inside the
+   lock window, then map events are released on unlock):
+   `herbstclient spawn herbctl new terminal`.
+4. **Traverse focus back to the orchestrating opencode client BEFORE
+   the terminal fully launches.** Directional (`focus left/right`)
+   traversal may mutate the displayed/focused state of other frames
+   along the path — so a tag dump and `jumpto` to the correct client
+   winid is completely acceptable (usually better): read the winid,
+   jump, done. The worked spawns in this skill's history use
+   `herbstclient jumpto $home` for exactly this.
+5. **Unlock** (`herbstclient unlock`) — or let the region library
+   (`herbctl synchronisedly`, lib/lock.ts) own steps 2/4/5: a locked
+   screen may never outlive the region, even on signals.
+
+The failure shape to avoid: spawning unlocked lets the WM retile the
+focused frame mid-spawn; traversing AFTER the terminal maps hands
+client focus to the new terminal (the orchestrator's keystrokes then
+land in the wrong window — the tracker reads "drop").

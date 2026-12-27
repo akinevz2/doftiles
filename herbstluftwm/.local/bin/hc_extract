@@ -1,22 +1,23 @@
 #!/bin/sh
 # hc_extract — the $Mod-e machine: cycle the tabs rightwards, then the
-# extract, then the NATIVE frame walk.
+# NATIVE frame walk with WRAP-AROUND (the rotation never stalls) — the
+# extract takes the walk's end ONLY when the last frame qualifies.
 #
 #   1. the max algorithm, >1 client, focused NOT at the last index →
 #      `cycle +1` (the selected tab steps rightwards).
-#   2. the max algorithm at the LAST index with >1 clients → the AUTO
-#      split (hlwm 0.9.5's own auto direction — the free-space rule)
-#      and `herbctl tile <wid>`: the LAST focused window (captured
-#      before the split — the split steals the focused client) SHIFTS
-#      into the fresh empty child (tile focuses the closest empty leaf
-#      by parent prefix and moves the client there — never just focus).
-#   3. otherwise → `cycle_frame +1`. NO direction hard-checks: the
-#      native frame algorithm owns the tree's dead spots (the old
-#      focus -e probes pinned frames directionally and got stuck).
+#   2. THE PRE-CHECK, read-only: the DFS-LAST frame (from the root,
+#      always descend to the LAST child) compared by its `index` attr
+#      against the focused frame's. Equal → the wheel has come around:
+#      3. extract if the frame qualifies (the max algorithm at the
+#      LAST index with >1 clients → the AUTO split and
+#      `herbctl tile <wid>` — the LAST focused window SHIFTS into the
+#      fresh empty child, never just focus); otherwise
+#   4. `cycle_frame +1` — the CONTINUATION, wrapping through the tree
+#      start by design (any non-extractable last frame hands the walk
+#      back over the top; no stalls, no step-back flicker).
 #
 # A frame holding ONE or NO clients never receives a frame: the <=1
-# guards route those cases to the traversals (the 2nd clause needs >1).
-# Fail-soft: every attr read || echo's its fallback; never an abort.
+# guards. Fail-soft everywhere; never an abort.
 
 algo=$(herbstclient attr tags.focus.tiling.focused_frame.algorithm 2>/dev/null || echo "")
 sel=$(herbstclient attr tags.focus.tiling.focused_frame.selection 2>/dev/null || echo 0)
@@ -28,19 +29,47 @@ if [ "$algo" = "max" ] && [ "$cnt" -gt 1 ] && [ "$sel" -lt "$((cnt - 1))" ]; the
     exit 0
 fi
 
-# 2. the extract: the right most tab of a populated max frame.
-if [ "$algo" = "max" ] && [ "$cnt" -gt 1 ] && [ "$sel" = "$((cnt - 1))" ]; then
-    # the client: captured BEFORE the split.
-    win=$(herbstclient attr clients.focus.winid 2>/dev/null || echo "")
-    herbstclient split auto || exit 0
-    # the landing: herbctl tile <wid> focuses the closest empty leaf
-    # (the fresh child — closest by parent prefix and the only empty
-    # one) and SHIFTS the client into it.
-    if [ -n "$win" ]; then
-        exec ~/.local/bin/herbctl tile "$win"
+# 2. the DFS-last frame: descend the tree via the always-LAST child
+#    (a split node prints "N children:" first; its children follow in
+#    index order — child n of n sits at line n+1, before the attrs).
+last_leaf() {
+    p=root
+    i=0
+    while [ "$i" -lt 8 ]; do
+        out=$(herbstclient attr "tags.focus.tiling.$p" 2>/dev/null | head -1)
+        n=${out%% *}
+        case "$n" in
+            '' | *[!0-9]*) return 0 ;; # unreadable -> the walk decides
+        esac
+        [ "$n" -ge 1 ] || break         # a leaf: the descent ends
+        line=$(herbstclient attr "tags.focus.tiling.$p" 2>/dev/null | head -n $((n + 1)) | tail -n 1)
+        last=${line%?}                  # "  1." -> "  1"
+        last=${last#"${last%%[! ]*}"}   # strip the leading spaces
+        [ -n "$last" ] || return 0
+        p="$p.$last"
+        i=$((i + 1))
+    done
+    printf '%s' "$p"
+}
+
+li=$(last_leaf)
+fi=$(herbstclient attr tags.focus.tiling.focused_frame.index 2>/dev/null)
+lf=$(herbstclient attr "tags.focus.tiling.$li.index" 2>/dev/null)
+
+# 3. the wheel has come around: EXPLICITLY the single-frame tree too —
+#    the descent ends at `root` (root carries no index attr; both
+#    index reads come back empty), so the exhausted test is "the
+#    descent ended at root" OR the two indexes match.
+if [ "$li" = "root" ] || { [ -n "$fi" ] && [ "$fi" = "$lf" ]; }; then
+    if [ "$algo" = "max" ] && [ "$cnt" -gt 1 ] && [ "$sel" = "$((cnt - 1))" ]; then
+        win=$(herbstclient attr clients.focus.winid 2>/dev/null || echo "")
+        herbstclient split auto || exit 0
+        if [ -n "$win" ]; then
+            exec ~/.local/bin/herbctl tile "$win"
+        fi
+        exit 0
     fi
-    exit 0
 fi
 
-# 3. the native frame walk (no dead-spot checks).
+# 4. the clockwise continuation (wraps around by design).
 herbstclient cycle_frame +1

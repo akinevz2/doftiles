@@ -129,20 +129,24 @@ keyreg $ModShift-f          attr clients.focus.fullscreen toggle
 # focused, a non-max layout folded to max, else the tabs cycling
 # opposite to Mod-w.
 keyreg $Mod-s               spawn ~/.local/bin/hc_south
-# Mod-x: the FLOAT register (the LIFT verb): the machine SOLOs
-# the window, resizing to the tag root.
-keyreg $Mod-x               spawn ~/.local/bin/herbctl lift
-# ModShift-x: the YANK register (the step-aside machine).
-keyreg $ModShift-x          spawn ~/.local/bin/herbctl yank
-# Mod-t: the SEND override (`herbctl yank --send`): the focused
-# window DRAGGED to the previously-used tag (use_previous + bring);
-# an empty source tag with no focused window opens the tag search
-# (the Mod-f finder); a switch landing on a still-empty tag after
-# the settle re-read does the same; a single tag (nothing was brought
-# into view) hands off to `herbctl open` prefilled to `herbctl new
-# tag ` (the create-a-tag palette — the name is required).
-keyreg $Mod-t               spawn ~/.local/bin/herbctl yank --send
-keyreg $ModShift-e          spawn ~/.local/bin/herbctl split new
+# Mod-x: the YANK register (the step-aside machine).
+keyreg $Mod-x               spawn ~/.local/bin/herbctl yank
+# ModShift-x: the SEND override (`herbctl yank --send`): the focused
+# window DRAGGED to the previously-used tag (use_previous + bring).
+# Mod-t: the SECOND-FRAME TERMINAL — split a frame when the focused
+# one holds a window, then the terminal opens into the fresh frame.
+keyreg $ModShift-x          spawn ~/.local/bin/herbctl yank --send
+keyreg $Mod-t               chain , spawn ~/.local/bin/herbctl new frame , spawn $TERMINAL
+keyreg $ModShift-e          or , shift right , focus --level=frame right , chain . split right . shift right
+# ModShift-e: the CLIENT-SHIFT pair (the ModShift-w mirror to the
+# right): shift the focused client right into the frame right; else
+# the focus walks right; else split RIGHT and shift the client into
+# it. (Was `herbctl split new`; the ModCtrl-e/ModCtrl-b machines stay
+# the herbctl-native variants.)
+keyreg $ModShift-s          or , shift down , focus --level=frame down , chain . split bottom . shift down
+# ModShift-s: the SOUTH mirror (the ModShift-w shape downward): shift
+# the focused client down, else the frame below, else split BOTTOM and
+# shift.
 # Mod-e: the EXTRACT machine (hc_extract) — a frame right takes the
 # focus; a max frame at the LAST index explodes (the auto split + the
 # focused client tiled into it); else the frame below; else
@@ -157,15 +161,12 @@ keyreg $Mod-e               spawn ~/.local/bin/hc_extract
 # builtin sets clients.focus.minimized (herbctl minimize was retired)
 keyreg $ModCtrl-d           or , and . compare tags.focus.curframe_wcount = 0 . spawn ~/.local/bin/herbctl hidden , attr clients.focus.minimized true
 
-# ModCtrl-z: on an ALREADY-FLOATING window — pin it to the top-left
-# quadrant of the monitor (`herbctl corner`: the size BECOMES the
-# quadrant, deco-aware, size-hint reconciled; no un-float, no layer
-# change). From the TILING layer — the companion-float / recall
-# machine (`herbctl unfocus`). The dispatch is the verb's exit
-# status: corner GUARDED (a tiled client throws, exit 1) so the ||
-# falls back — the read happens inside the verb at execution time,
-# no branching script, no compare pre-read.
-keyreg $ModCtrl-z           spawn sh -c "$local/herbctl corner || $local/herbctl unfocus"
+# ModCtrl-z: the ZOOM register (the toggle for windows already in the
+# float layer — cornered -> maximize onto a <tag>-max tag -> restore;
+# Mod-f's lift and the float family own the rest). (The corner machine
+# is off the keybind surface since the move — `herbctl corner` stays
+# callable.)
+keyreg $ModCtrl-z           spawn ~/.local/bin/herbctl zoom
 
 #### LAUNCHERS ####
 ROFITHEME=${HOME}/.config/rofi/launcher.rasi
@@ -178,8 +179,9 @@ APPSWITCHER="rofi -modi windowcd -show windowcd -theme ${ROFITHEME}"
 # command selector lives on $Mod-c (`herbctl open`)
 keyreg $Mod-Return          spawn ~/.local/bin/herbctl new terminal
 
-# tag switcher
-keyreg $ModCtrl-t           spawn ~/.local/bin/polyframes tags
+# ModShift-t: the TAGSPACE (polyframes tags — the ModCtrl-t tenant
+# moved to the Shift register); ModCtrl-t carries the TILE.
+keyreg $ModShift-t          spawn ~/.local/bin/polyframes tags
 
 # ModCtrl-Return: tile the launcher's window into a new frame (the
 # split-launch machine retired — `herbctl tile` allocates the frame
@@ -196,7 +198,10 @@ keyreg $ModShift-o          spawn $APPLAUNCHER
 
 # shift-t opens a second frame only when the focused one already holds
 # a window; an empty frame stays as is and the terminal opens into it
-keyreg $ModShift-t          chain , spawn ~/.local/bin/herbctl new frame , spawn $TERMINAL
+# shift-t's old second-frame chain moved to Mod-t; the plain TILE
+# lives on ModCtrl-t (a ModCtrl-Return duplicate — kept until the
+# Return pair is reviewed).
+keyreg $ModCtrl-t           spawn ~/.local/bin/herbctl tile
 # shift-g: the FILE BROWSER (NEMO, detached via the WM — the
 # hc_filemanager helper; nemo reuses its running instance over D-Bus)
 keyreg $ModShift-g          spawn ~/.local/bin/hc_filemanager
@@ -214,7 +219,7 @@ keyreg $ModShift-r          reload
 
 # WINDOWING
 keyreg $Mod-a spawn ~/.local/bin/herbctl frame left
-keyreg $ModCtrl-a             or . and , compare tags.focus.curframe_wcount gt 0 , chain ! split left ! focus left . spawn $APPLAUNCHER
+keyreg $ModShift-a             or . and , compare tags.focus.curframe_wcount gt 0 , chain ! split left ! focus left . spawn $APPLAUNCHER
 # ModShift-b: open a split below (unconditional split bottom).
 #
 # ModCtrl-b: focus the frame below; when there is none, split below
@@ -222,11 +227,13 @@ keyreg $ModCtrl-a             or . and , compare tags.focus.curframe_wcount gt 0
 keyreg $ModShift-b spawn ~/.local/bin/herbctl frame bottom
 keyreg $ModCtrl-b spawn ~/.local/bin/herbctl shift down
 
-# ModShift-a: the SHIFT-LEFT pair (ModCtrl-a's split-left launcher
-# moved to ModCtrl-a — the pair was swapped around): shift the CLIENT
-# left, matching ModShift-w's client direction. herbctl shift left =
-# shift, else focus left, else split left + shift.
-keyreg $ModShift-a spawn ~/.local/bin/herbctl shift left
+# ModShift-a: the split-left LAUNCHER (the a-pair settled back: the
+# launcher on the Shift register, the client-shift on ModCtrl-a).
+keyreg $ModShift-a             or . and , compare tags.focus.curframe_wcount gt 0 , chain ! split left ! focus left . spawn $APPLAUNCHER
+# ModCtrl-a: the SHIFT-LEFT machine (`herbctl shift left` = shift,
+# else focus left, else split left + shift) — the mirror of
+# ModCtrl-e's shift-right.
+keyreg $ModCtrl-a spawn ~/.local/bin/herbctl shift left
 keyreg $ModCtrl-e spawn ~/.local/bin/herbctl shift right
 # split-auto + the tile register: one verb now (the former
 # `chain . split auto . spawn hc_tile` register)
