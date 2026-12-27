@@ -33,27 +33,27 @@ keyreg $Mod-n           spawn dunstctl close
 # mod-c: the WM command selector (the dynamic rofi palette)
 keyreg $Mod-c           spawn ~/.local/bin/herbctl open
 
-# hlwmi operator gate (v0.2.1 — the suspension daemon):
+# hlwmi operator gate (v0.2.1 — the suspension daemon): TEMP DISABLED
+# (the "temp disable of hlwmi" commit) — mod-p = suspend, mod-o =
+# the focus toggle, the shift-u resume/status toggle, and the boot
+# auto-unsuspend hook all commented out; re-enable on demand.
 # mod-p: suspend (the pause key)
 # mod-o: toggle — hlwm focus (suspend ↔ unsuspend)
-# mod-u: resume if suspended, status if not
-# mod-n: dunst history-pop (was hlwm focus/status)
-# mod-y: herbctl reload (was mod-u)
 # the 2026-12 remap (the operator's spec, revised):
 # mod-p: SUSPEND (the pause key)
-keyreg $Mod-p           spawn ~/.local/bin/hlwm suspend
+# keyreg $Mod-p           spawn ~/.local/bin/hlwm suspend
 # mod-o: TOGGLE — the focus verb (suspend when unlocked, unsuspend when suspended)
-keyreg $Mod-o           spawn ~/.local/bin/hlwm focus
+# keyreg $Mod-o           spawn ~/.local/bin/hlwm focus
 # mod-u: the UNFOCUS machine (the companion float) — ModShift-u takes
 # the RESUME/STATUS toggle it displaces.
 keyreg $Mod-u           spawn ~/.local/bin/herbctl unfocus
-# ModShift-u: RESUME if suspended, STATUS if not
-keyreg $ModShift-u      spawn sh -c '~/.local/bin/hlwm status | grep -q "locked: yes" && exec ~/.local/bin/hlwm resume || exec ~/.local/bin/hlwm status'
+# ModShift-u: RESUME if suspended, STATUS if not (TEMP DISABLED)
+# keyreg $ModShift-u      spawn sh -c '~/.local/bin/hlwm status | grep -q "locked: yes" && exec ~/.local/bin/hlwm resume || exec ~/.local/bin/hlwm status'
 # mod-y: the YANK register (herbctl yank) — the reload survives on
 # ModShift-r.
 keyreg $Mod-y           spawn ~/.local/bin/herbctl yank
 
-( sleep 3; ~/.local/bin/hlwm status --quiet 2>/dev/null | grep -q "locked: yes" && exec ~/.local/bin/hlwm unsuspend ) &
+# ( sleep 3; ~/.local/bin/hlwm status --quiet 2>/dev/null | grep -q "locked: yes" && exec ~/.local/bin/hlwm unsuspend ) &
 
 keyreg $Mod-semicolon 	spawn ~/.local/bin/herbctl remove --free
 
