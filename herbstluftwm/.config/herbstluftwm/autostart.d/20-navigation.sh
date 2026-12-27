@@ -10,9 +10,10 @@ keyreg $ModCtrl-c spawn ~/.local/bin/herbctl rotate --smart
 
 keyreg $Mod-w spawn ~/.local/bin/herbctl jump forward
 # Mod-w: the PRIME jump-forward machine — leave the floating layer,
-# then intra-frame cycle +1, inter-frame navigation (frame up), the
-# bare cycle_frame fallback last. Focus-only, never layout
-# modification.
+# then intra-frame cycle -1 (LEFTWARDS — the e/w pair steps the tabs
+# away from each other: Mod-w left, Mod-e right), inter-frame
+# navigation (frame up), the bare cycle_frame fallback last.
+# Focus-only, never layout modification.
 
 # ModShift-w: the BACKWARDS cycle (jump backward — cycle -1 / cycle_frame -1, the opposite cycle of Mod-w's +1 forward).
 
@@ -100,13 +101,16 @@ done
 # cycle over cycle_frame (the backward layered machine); multiple
 # root children on a non-max frame PREFERS cycle_frame over cycle.
 # (The explode machine was overloaded into Mod-e.)
-# The floating branch: `attr tags.focus.floating_focused true` focuses
+# the floating branch: `attr tags.focus.floating_focused true` focuses
 # the floating layer AND doubles as the "are there (non-minimized)
 # floats" conditional — it fails on an empty floating layer, falling
 # through to the alternatives (the failure is quieted in the
 # hc_send-error-daemon's QUIET_MATCH).
-keyreg $ModShift-w cycle -1
-
+# ModShift-w: the SHIFT-UP machine (the mirror of the shift-left one):
+# shift up into the frame above; else focus the frame above; else
+# split TOP (the frame comes into being above) and shift the client
+# into it.
+keyreg $ModShift-w           or , shift up , focus --level=frame up , chain . split top . shift up
 # ModShift-r: rotate the tree (>3 frames) or cycle frames forward; on
 # a single frame it cycles windows in the opposite direction of
 # ModShift-w.

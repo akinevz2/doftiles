@@ -1,0 +1,46 @@
+#!/bin/sh
+# hc_extract — the $Mod-e machine: cycle the tabs rightwards, then the
+# extract, then the NATIVE frame walk.
+#
+#   1. the max algorithm, >1 client, focused NOT at the last index →
+#      `cycle +1` (the selected tab steps rightwards).
+#   2. the max algorithm at the LAST index with >1 clients → the AUTO
+#      split (hlwm 0.9.5's own auto direction — the free-space rule)
+#      and `herbctl tile <wid>`: the LAST focused window (captured
+#      before the split — the split steals the focused client) SHIFTS
+#      into the fresh empty child (tile focuses the closest empty leaf
+#      by parent prefix and moves the client there — never just focus).
+#   3. otherwise → `cycle_frame +1`. NO direction hard-checks: the
+#      native frame algorithm owns the tree's dead spots (the old
+#      focus -e probes pinned frames directionally and got stuck).
+#
+# A frame holding ONE or NO clients never receives a frame: the <=1
+# guards route those cases to the traversals (the 2nd clause needs >1).
+# Fail-soft: every attr read || echo's its fallback; never an abort.
+
+algo=$(herbstclient attr tags.focus.tiling.focused_frame.algorithm 2>/dev/null || echo "")
+sel=$(herbstclient attr tags.focus.tiling.focused_frame.selection 2>/dev/null || echo 0)
+cnt=$(herbstclient attr tags.focus.tiling.focused_frame.client_count 2>/dev/null || echo 1)
+
+# 1. the tab step: a max frame not yet at its right most.
+if [ "$algo" = "max" ] && [ "$cnt" -gt 1 ] && [ "$sel" -lt "$((cnt - 1))" ]; then
+    herbstclient cycle +1
+    exit 0
+fi
+
+# 2. the extract: the right most tab of a populated max frame.
+if [ "$algo" = "max" ] && [ "$cnt" -gt 1 ] && [ "$sel" = "$((cnt - 1))" ]; then
+    # the client: captured BEFORE the split.
+    win=$(herbstclient attr clients.focus.winid 2>/dev/null || echo "")
+    herbstclient split auto || exit 0
+    # the landing: herbctl tile <wid> focuses the closest empty leaf
+    # (the fresh child — closest by parent prefix and the only empty
+    # one) and SHIFTS the client into it.
+    if [ -n "$win" ]; then
+        exec ~/.local/bin/herbctl tile "$win"
+    fi
+    exit 0
+fi
+
+# 3. the native frame walk (no dead-spot checks).
+herbstclient cycle_frame +1

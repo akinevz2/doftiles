@@ -20,6 +20,17 @@ configuration {
 }
 
 window {
+	/* Mod-g opens this from the keybind: STATIC bottom-left, next to
+	   the polybar's windows module (the bar: 28 height + 4 bottom
+	   margin); the narrower reading width (the -theme-str in
+	   hidden.ts passes the row count + 24em) */
+	location: southwest;
+	x-offset: 8px;
+	y-offset: -38px;
+	width: 24em;
+}
+
+window {
 	padding: 5px;
 }
 

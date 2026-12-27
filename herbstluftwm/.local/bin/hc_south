@@ -1,0 +1,43 @@
+#!/bin/sh
+# hc_south — the $Mod-s machine (the $Mod-e contraversal): the
+# southward, layout-folding, frame-pruning walk.
+#
+#   1. the focused frame holds 0 clients → REMOVE it.
+#   2. one client, no frame below → REMOVE it too (a singleton edge
+#      frame is dead weight; the probe IS the traversal — a successful
+#      focus -e down lands the focus below and the machine is done).
+#   3. a frame below → it takes the focus.
+#   4. the algorithm is NOT max → set it to max (the layout fold).
+#   5. otherwise → `cycle +1` — the tabs step in the wrapping order,
+#      the direction OPPOSITE to $Mod-w's -1.
+#
+# Fail-soft: attr misses take the fallbacks; the remove on the root
+# frame fails quietly (nothing to merge into).
+cwn=$(herbstclient attr tags.focus.curframe_wcount 2>/dev/null || echo 1)
+
+# 1. the empty frame: gone.
+if [ "$cwn" = "0" ]; then
+    herbstclient remove 2>/dev/null || true
+    exit 0
+fi
+
+# 2. the singleton edge: its below-neighbour decides remove-vs-traverse.
+if [ "$cwn" = "1" ]; then
+    herbstclient focus -e down >/dev/null 2>&1 || herbstclient remove 2>/dev/null || true
+    exit 0
+fi
+
+# 3. the frame below wins.
+if herbstclient focus -e down >/dev/null 2>&1; then
+    exit 0
+fi
+
+# 4. the layout fold: a non-max frame becomes max.
+algo=$(herbstclient attr tags.focus.tiling.focused_frame.algorithm 2>/dev/null || echo "max")
+if [ "$algo" != "max" ]; then
+    herbstclient set_layout max
+    exit 0
+fi
+
+# 5. the tabs: opposite of $Mod-w, wrapping (hlwm's cycle wraps).
+herbstclient cycle +1

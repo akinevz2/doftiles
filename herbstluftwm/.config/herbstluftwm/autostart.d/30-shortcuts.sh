@@ -44,10 +44,14 @@ keyreg $Mod-c           spawn ~/.local/bin/herbctl open
 keyreg $Mod-p           spawn ~/.local/bin/hlwm suspend
 # mod-o: TOGGLE — the focus verb (suspend when unlocked, unsuspend when suspended)
 keyreg $Mod-o           spawn ~/.local/bin/hlwm focus
-# mod-u: RESUME if suspended, STATUS if not
-keyreg $Mod-u           spawn sh -c '~/.local/bin/hlwm status | grep -q "locked: yes" && exec ~/.local/bin/hlwm resume || exec ~/.local/bin/hlwm status'
-# mod-y: herbctl reload (the house reload)
-keyreg $Mod-y           spawn ~/.local/bin/herbctl reload
+# mod-u: the UNFOCUS machine (the companion float) — ModShift-u takes
+# the RESUME/STATUS toggle it displaces.
+keyreg $Mod-u           spawn ~/.local/bin/herbctl unfocus
+# ModShift-u: RESUME if suspended, STATUS if not
+keyreg $ModShift-u      spawn sh -c '~/.local/bin/hlwm status | grep -q "locked: yes" && exec ~/.local/bin/hlwm resume || exec ~/.local/bin/hlwm status'
+# mod-y: the YANK register (herbctl yank) — the reload survives on
+# ModShift-r.
+keyreg $Mod-y           spawn ~/.local/bin/herbctl yank
 
 ( sleep 3; ~/.local/bin/hlwm status --quiet 2>/dev/null | grep -q "locked: yes" && exec ~/.local/bin/hlwm unsuspend ) &
 
@@ -85,16 +89,23 @@ keyreg $Mod-g               spawn ~/.local/bin/herbctl hidden
 # first float in)
 # (the full state machine lives in `herbctl focus` — the hc_focus
 # script stays on disk as a legacy shim, no keybind calls it.
-# Mod-f = the FINDER (`herbctl find` — was on Mod-t): a needle
-# resolves a TAG first (`use <needle>` focuses/creates a tag), any tag
-# or window next; with no needle it walks the tags (the global window
-# selector). (The float register — the former Mod-f body — moved to
-# Mod-x; see below.)
-keyreg $Mod-f               spawn ~/.local/bin/herbctl find
+# Mod-f = the COMPANION FLOAT (the unfocus machine): leave the float
+# layer / create it — a focused float un-floats into an empty focused
+# frame, else focus hands to the tiling layer; from tiling, the
+# focused window becomes a small top-left companion float (or a
+# pre-existing float is recalled). (The FINDER — `herbctl find` —
+# retired from this register: it stays reachable through the Mod-index
+# word machine and the send/create handoffs).
+# Mod-f = the FLOAT-FOCUS register (`herbctl lift` — the retired
+# `focus` verb's machine: a float lifts + fills; a focused float
+# returns to the tiling layer with its pre-lift record). Mod-u
+# carries the UNFOCUS machine (the leave/create-the-float-layer
+# toggle).
+keyreg $Mod-f               spawn ~/.local/bin/herbctl lift
 
 # zoom: the toggle for windows already in the float layer —
 # cornered (a: the tiled press routes through the corner machine —
-# the EXCLUSIVE-FOREGROUND add, same as Mod-x's lift and Mod-t's
+# the EXCLUSIVE-FOREGROUND add, same as Mod-x's lift and ModShift-x's
 # yank: the window takes the float session) -> maximize onto a
 # <tag>-max tag (b) -> restore via hc_unmaximize (c) (the
 # maximize/restore record-keeping stays in the hc_maximize/
@@ -108,21 +119,35 @@ keyreg $ModShift-f          attr clients.focus.fullscreen toggle
 # the REGISTER REWIND (the o/s/t shuffle): the FLOAT register (the
 # lift/un-float toggle — the pseudo-fullscreen lift floats + fills, a
 # focused float returns to the tiling layer with its pre-lift record)
-# lives on Mod-s; the YANK register (the step-aside machine) moved to
-# Mod-x; the shift-up ladder took Mod-t. ModShift-x keeps the SEND
-# override.
-keyreg $Mod-s               spawn ~/.local/bin/herbctl focus
-keyreg $Mod-x               spawn ~/.local/bin/herbctl yank
-# ModShift-x: the SEND override (`herbctl yank --send`): the focused
+# lives on Mod-s (and the companion float on Mod-f); the YANK register
+# (the step-aside machine) took ModShift-x. Mod-t carries the SEND
+# override; Mod-x keeps the LIFT. (The float-register `herbctl focus`
+# is off the keybind surface since Mod-s became the hc_south traversal
+# — the verb stays callable.)
+# Mod-s: the hc_south traversal (the Mod-e contraversal) — the empty
+# frame removed, the singleton edge frame removed, the frame below
+# focused, a non-max layout folded to max, else the tabs cycling
+# opposite to Mod-w.
+keyreg $Mod-s               spawn ~/.local/bin/hc_south
+# Mod-x: the FLOAT register (the LIFT verb): the machine SOLOs
+# the window, resizing to the tag root.
+keyreg $Mod-x               spawn ~/.local/bin/herbctl lift
+# ModShift-x: the YANK register (the step-aside machine).
+keyreg $ModShift-x          spawn ~/.local/bin/herbctl yank
+# Mod-t: the SEND override (`herbctl yank --send`): the focused
 # window DRAGGED to the previously-used tag (use_previous + bring);
 # an empty source tag with no focused window opens the tag search
 # (the Mod-f finder); a switch landing on a still-empty tag after
 # the settle re-read does the same; a single tag (nothing was brought
 # into view) hands off to `herbctl open` prefilled to `herbctl new
-# tag ` (the create-a-tag palette — the name is required). It stays
-# on the x-family (ModShift-t carries the second-frame launcher).
-keyreg $ModShift-x          spawn ~/.local/bin/herbctl yank --send
+# tag ` (the create-a-tag palette — the name is required).
+keyreg $Mod-t               spawn ~/.local/bin/herbctl yank --send
 keyreg $ModShift-e          spawn ~/.local/bin/herbctl split new
+# Mod-e: the EXTRACT machine (hc_extract) — a frame right takes the
+# focus; a max frame at the LAST index explodes (the auto split + the
+# focused client tiled into it); else the frame below; else
+# cycle_frame -1.
+keyreg $Mod-e               spawn ~/.local/bin/hc_extract
 # ModCtrl-d: the minimize machine — ATOMIC (see the keyreg below):
 # empty focused frame -> the mod-g picker; else clients.focus.minimized.
 # The close_or_remove-on-empty-frame targeting was the retired
@@ -152,10 +177,6 @@ APPSWITCHER="rofi -modi windowcd -show windowcd -theme ${ROFITHEME}"
 # AND focus; `add terminal` allocates without focus); the rofi WM
 # command selector lives on $Mod-c (`herbctl open`)
 keyreg $Mod-Return          spawn ~/.local/bin/herbctl new terminal
-
-# Mod-t: the FLOAT register (the LIFT verb — renamed from "focus":
-# the machine SOLOs the window, resizing to the tag root).
-keyreg $Mod-t               spawn ~/.local/bin/herbctl lift
 
 # tag switcher
 keyreg $ModCtrl-t           spawn ~/.local/bin/polyframes tags
@@ -193,7 +214,7 @@ keyreg $ModShift-r          reload
 
 # WINDOWING
 keyreg $Mod-a spawn ~/.local/bin/herbctl frame left
-keyreg $ModShift-a           or . and , compare tags.focus.curframe_wcount gt 0 , chain ! split left ! focus left . spawn $APPLAUNCHER           # was Mod-Tab
+keyreg $ModCtrl-a             or . and , compare tags.focus.curframe_wcount gt 0 , chain ! split left ! focus left . spawn $APPLAUNCHER
 # ModShift-b: open a split below (unconditional split bottom).
 #
 # ModCtrl-b: focus the frame below; when there is none, split below
@@ -201,7 +222,11 @@ keyreg $ModShift-a           or . and , compare tags.focus.curframe_wcount gt 0 
 keyreg $ModShift-b spawn ~/.local/bin/herbctl frame bottom
 keyreg $ModCtrl-b spawn ~/.local/bin/herbctl shift down
 
-keyreg $ModCtrl-a spawn ~/.local/bin/herbctl shift left
+# ModShift-a: the SHIFT-LEFT pair (ModCtrl-a's split-left launcher
+# moved to ModCtrl-a — the pair was swapped around): shift the CLIENT
+# left, matching ModShift-w's client direction. herbctl shift left =
+# shift, else focus left, else split left + shift.
+keyreg $ModShift-a spawn ~/.local/bin/herbctl shift left
 keyreg $ModCtrl-e spawn ~/.local/bin/herbctl shift right
 # split-auto + the tile register: one verb now (the former
 # `chain . split auto . spawn hc_tile` register)

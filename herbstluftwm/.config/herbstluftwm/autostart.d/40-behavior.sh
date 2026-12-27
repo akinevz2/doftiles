@@ -27,10 +27,12 @@ herb rule focus=on
 herb rule windowtype~'_NET_WM_WINDOW_TYPE_(DIALOG|UTILITY|SPLASH)' floating=on
 herb rule class~'[Yy]ad' floating=on
 herb rule windowtype='_NET_WM_WINDOW_TYPE_DIALOG' focus=on
-# the graphical ASKPROMPT (sudo -A — dots-askpass' rofi window): the
-# prompt surfaces under the composite WM — float, focus, and the
-# urgent marker ALWAYS (the operator sees it arrive from anywhere)
-herb rule title~'Authentication required' floating=on focus=on urgent=on
+# the graphical ASKPROMPT (sudo -A — dots-askpass' window): the prompt
+# surfaces under the composite WM — float, focus. The URGENT hint is NOT
+# rule-settable in hlwm (0.9.5: the rule refuses urgent=on — the whole
+# once-rule would fail); the post-attach urgent setter is the dots' own
+# mechanism (herbstutil hook watcher / the askpass itself).
+herb rule title~'Authentication required' floating=on focus=on
 herb rule windowtype~'_NET_WM_WINDOW_TYPE_(NOTIFICATION|DOCK|DESKTOP)' manage=off focus=off
 
 herb rule class='pavucontrol' tag=volume
