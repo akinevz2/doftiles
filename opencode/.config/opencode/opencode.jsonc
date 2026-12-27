@@ -187,6 +187,23 @@
           "reasoning": true,
           "tool_call": true
         },
+        "unsloth/LFM2.5-24B-A2B-GGUF": {
+          "name": "LFM2.5 24B A2B",
+          "limit": {
+            "context": 131072,
+            "output": 8192
+          },
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "reasoning": true,
+          "tool_call": true
+        },
         "unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF": {
           "name": "Nemotron 3.5 Bolt E4B",
           "modalities": {

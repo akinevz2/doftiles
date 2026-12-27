@@ -160,9 +160,12 @@ DEPS_MAKEFILE = -C $(CURDIR)/$(1) --no-print-directory -f \
 # submodule walk. Each step is idempotent and skips when current.
 #
 # The order:
-#   1. TOOLCHAIN METAPACKAGES — bun (via npm) and rustup (via apt):
-#      their adapter Makefiles under depends/.local/share/depends/
-#      run BEFORE on-deploy exists (the bootstrap route).
+#   1. TOOLCHAIN METAPACKAGES — bun (via npm), rustup (via apt), dzn and
+#      firefox (system-class, sudo-gated): their adapter Makefiles under
+#      depends/.local/share/depends/ run BEFORE on-deploy exists (the
+#      bootstrap route). firefox owns the native Mozilla deb install
+#      (repo + pins) — it is deliberately NOT in wm.depends, whose apt
+#      resolution would hit Ubuntu's snap transitional package.
 #   2. SUBMODULE SYNC — manifest-scoped (system.depends paths only);
 #      skipped with SYNC=0 or when submodules carry uncommitted changes.
 #   3. ON-DEPLOY BUILD — the binary from its checkout, stowed into
@@ -175,15 +178,15 @@ DEPS_MAKEFILE = -C $(CURDIR)/$(1) --no-print-directory -f \
 # previous one) instead of self-calls inside a recipe: make resolves the
 # order, `make -j` stays correct, and each stage can be run alone.
 #
-#   dep-toolchains  bun + rustup adapter builds (the bootstrap route —
-#                   everything below may need them)
+#   dep-toolchains  bun + rustup + dzn + firefox adapter builds (the
+#                   bootstrap route — everything below may need them)
 #   dep-sync        manifest-scoped submodule sync (SYNC=0 / SUB_DIRTY skip)
 #   on-deploy       the on-deploy binary build (→ built + stow-linked)
 #   dep-trust       the trust sweep of every adapter declaring a trust:
 #   dep-install     the on-deploy depends --install walk
 dep-toolchains:
 	@echo "depends: toolchain metapackages"
-	@for tc in bun rustup dzn; do \
+	@for tc in bun rustup dzn firefox; do \
 		mf="depends/.local/share/depends/$$tc/Makefile"; \
 		if [ -f "$$mf" ]; then \
 			$(MAKE) -C depends --no-print-directory -f ".local/share/depends/$$tc/Makefile" build || exit 1; \
