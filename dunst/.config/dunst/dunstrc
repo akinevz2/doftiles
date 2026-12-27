@@ -53,8 +53,11 @@
     history_length = 20
 
     ### Misc/Advanced ###
-    # the hlwm-themed common rofi theme (rofi/hlwm.rasi in the dots repo)
-    dmenu = /usr/bin/rofi -dmenu -theme ~/.config/rofi/hlwm.rasi -p "Notification action:"
+    # the dunst action-selector: a specialized theme anchoring ON the
+    # notification column (dunst/rofi/dunst-action.rasi in the dots
+    # repo — southeast, offset left of the column, just above the
+    # polybar, 500px wide like the notifications, grows upwards)
+    dmenu = /usr/bin/rofi -dmenu -theme ~/.config/rofi/dunst-action.rasi -p "Notification action:"
     browser = /usr/bin/firefox -new-tab
     # Always run rule-defined scripts, even if the notification is suppressed
     always_run_script = true

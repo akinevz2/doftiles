@@ -39,4 +39,4 @@ command -v pinentry-gnome3 >/dev/null 2>&1 || {
 # cleared for the same reason)
 export GDK_BACKEND=wayland
 unset DISPLAY
-exec pinentry-gnome3 "$@"
+pinentry-gnome3 "$@"

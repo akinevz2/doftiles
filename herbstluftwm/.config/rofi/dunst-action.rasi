@@ -1,0 +1,34 @@
+/*
+ * dunst-action.rasi
+ *
+ * The dunst action-selector rofi (dunstrc `dmenu`), specialized to sit
+ * ON the notification column: dunst stacks at origin bottom-right,
+ * width 500px, horizontal_padding 50px, frame_width 5px — so the menu
+ * imports the hlwm look and anchors SOUTHEAST, shifted left by the
+ * column and just above the polybar (single bar: 28 height + 6 margin
+ * top / 4 bottom → 38px). The bottom anchor makes the menu GROW
+ * UPWARDS with its options; min-height = one dunst notification.
+ */
+
+@import "hlwm.rasi"
+
+window {
+	/* the dunst column: 500 (width) + 50 (horizontal_padding)
+	   + 5 (frame_width) + 8 gap */
+	location: southeast;
+	x-offset: -563px;
+	y-offset: -38px;
+	width: 500px;
+	min-height: 84px;
+}
+
+/* the action list is short — no filter text needed */
+entry {
+	height: 0px;
+}
+
+listview {
+	lines: 10;
+	spacing: 1px;
+	padding: 4px 6px;
+}
