@@ -1,35 +1,57 @@
 #!/bin/sh
-# hc_extract — the $Mod-e machine: cycle the tabs rightwards, then the
-# NATIVE frame walk with WRAP-AROUND (the rotation never stalls) — the
-# extract takes the walk's end ONLY when the last frame qualifies.
+# hc_extract — the $Mod-e machine: the single-frame single-client SPLIT,
+# then the tab cycle rightwards, then the NATIVE frame walk with
+# WRAP-AROUND (the rotation never stalls) — the extract takes the
+# walk's end ONLY when the last frame qualifies.
 #
-#   1. the max algorithm, >1 client, focused NOT at the last index →
+#   1. ONE frame holding ONE client → `split auto` + `cycle_frame +1`:
+#      the fresh EMPTY sibling frame; hlwm leaves focus on the pre-split
+#      frame ("after splitting, the originally focused frame will stay
+#      focused"), so the cycle step walks focus ONTO the new empty child
+#      — the client NEVER moves. (On a single frame `cycle_frame +1`
+#      alone is a no-op; AFTER the split there are exactly two frames,
+#      so it is unambiguous.) No tile step.
+#   2. the max algorithm, >1 client, focused NOT at the last index →
 #      `cycle +1` (the selected tab steps rightwards).
-#   2. THE PRE-CHECK, read-only: the DFS-LAST frame (from the root,
+#   3. THE PRE-CHECK, read-only: the DFS-LAST frame (from the root,
 #      always descend to the LAST child) compared by its `index` attr
 #      against the focused frame's. Equal → the wheel has come around:
-#      3. extract if the frame qualifies (the max algorithm at the
+#      4. extract if the frame qualifies (the max algorithm at the
 #      LAST index with >1 clients → the AUTO split and
 #      `herbctl tile <wid>` — the LAST focused window SHIFTS into the
 #      fresh empty child, never just focus); otherwise
-#   4. `cycle_frame +1` — the CONTINUATION, wrapping through the tree
+#   5. `cycle_frame +1` — the CONTINUATION, wrapping through the tree
 #      start by design (any non-extractable last frame hands the walk
 #      back over the top; no stalls, no step-back flicker).
 #
-# A frame holding ONE or NO clients never receives a frame: the <=1
-# guards. Fail-soft everywhere; never an abort.
+# The <=1 guards keep the EXTRACT off single-client frames; a ONE-client
+# SINGLE-frame tag gets the fresh empty sibling instead (step 1) — the
+# client never moves. A NO-client frame never receives one. Fail-soft
+# everywhere; never an abort.
 
 algo=$(herbstclient attr tags.focus.tiling.focused_frame.algorithm 2>/dev/null || echo "")
 sel=$(herbstclient attr tags.focus.tiling.focused_frame.selection 2>/dev/null || echo 0)
 cnt=$(herbstclient attr tags.focus.tiling.focused_frame.client_count 2>/dev/null || echo 1)
+fc=$(herbstclient attr tags.focus.frame_count 2>/dev/null || echo 2)
 
-# 1. the tab step: a max frame not yet at its right most.
+# 1. the single-frame single-client SPLIT: one frame holding one client
+#    -> `split auto` creates the fresh EMPTY sibling, then `cycle_frame
+#    +1` walks focus onto it (hlwm leaves focus on the pre-split frame;
+#    with exactly two frames the cycle is unambiguous). The client and
+#    its frame stay put — the split never moves a client; that is the
+#    tile step's job, and it stays out of this branch.
+if [ "$fc" = "1" ] && [ "$cnt" = "1" ]; then
+    herbstclient split auto && herbstclient cycle_frame +1
+    exit 0
+fi
+
+# 2. the tab step: a max frame not yet at its right most.
 if [ "$algo" = "max" ] && [ "$cnt" -gt 1 ] && [ "$sel" -lt "$((cnt - 1))" ]; then
     herbstclient cycle +1
     exit 0
 fi
 
-# 2. the DFS-last frame: descend the tree via the always-LAST child
+# 3. the DFS-last frame: descend the tree via the always-LAST child
 #    (a split node prints "N children:" first; its children follow in
 #    index order — child n of n sits at line n+1, before the attrs).
 last_leaf() {
@@ -56,7 +78,7 @@ li=$(last_leaf)
 fi=$(herbstclient attr tags.focus.tiling.focused_frame.index 2>/dev/null)
 lf=$(herbstclient attr "tags.focus.tiling.$li.index" 2>/dev/null)
 
-# 3. the wheel has come around: EXPLICITLY the single-frame tree too —
+# 4. the wheel has come around: EXPLICITLY the single-frame tree too —
 #    the descent ends at `root` (root carries no index attr; both
 #    index reads come back empty), so the exhausted test is "the
 #    descent ended at root" OR the two indexes match.
@@ -71,5 +93,5 @@ if [ "$li" = "root" ] || { [ -n "$fi" ] && [ "$fi" = "$lf" ]; }; then
     fi
 fi
 
-# 4. the clockwise continuation (wraps around by design).
+# 5. the clockwise continuation (wraps around by design).
 herbstclient cycle_frame +1
