@@ -412,7 +412,8 @@ submodules. Read this section before touching any of them.
 
 ### 12.1 Topology: three checkouts, one set of repos
 
-- `~/dots` — doftiles on branch `kine`, the LIVE config. Never switch
+- `~/dots` — doftiles, the LIVE config checkout; its branch choice is
+  per-operator (never a username hardcoded in this skill). Never switch
   branches mid-session. Content-only edits take effect immediately
   (stow symlinks); file-level ones need `make stow`.
 - `~/development/system/dots` — the same repo on `main` (the public
@@ -528,7 +529,8 @@ code:
 
 1. Load the orchestrate skill — mandatory before any live hlwm
    command (section 0 safety applies throughout).
-2. `git -C ~/dots branch --show-current` must say `kine`.
+2. `git -C ~/dots branch --show-current` names the operator's intended
+   working branch — never a username hardcoded in this skill.
 3. Know which checkout you are editing: depot (code) vs dots (live
    config). A depot edit reaches the live binary only after rebuild +
    `make update`/stow (section 8 discipline).

@@ -70,6 +70,11 @@ devcontainer (`~/development`).
     and points at the anchor — the build+stow belong there. `make
     stow-<pkg>` only relinks; `FORCE=1` builds through the package
     adapter first (stow alone never rebuilds).
+16. **Lean comments** — user-work config files (the autostart fragments
+    above all) carry at most ONE comment line per keybind/setting,
+    documenting intent or quirk; paragraph-long comments restating code
+    in English are not welcome. Same policy for all ensuing work: slim
+    and expressive beats block text.
 
 ## Key Makefile targets (quick reference)
 
@@ -144,3 +149,17 @@ Never hand-parse optional inputs in a verb body.
 LIST/SUBTREE reads → herbstutil's typed attr tree. SINGLE-VALUE reads
 → herbstclient directly. Never hardcode WM-reported values as
 literals — read at runtime, fail-soft to 0.
+
+## Revisit: username-free documentation and the contribute/customise pathway
+
+TODO (2027-01-01): no username — even the lead developer's — may be
+documented in skills or hardcoded into the repo, and personal branch
+names must not be singled out either. End users WILL check out their
+own usernamed branch to track local customisations on top of the dots
+repo, so the contribute/customise pathway needs revisiting: how branch
+identity, git identity and personal config flow for a new end user.
+Spots found while pruning username references from the docs:
+`shell/.my-credentials*` (tracked on purpose — rule 6), hlwmi's
+operator allowlist (`src/config/operator.json`), `hc_wake-workstation`'s
+OneDrive paths, and the generated rofi theme paths inside herbctl's
+registry drafts.

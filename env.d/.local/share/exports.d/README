@@ -13,8 +13,8 @@ startup. One file per service:
 
 The *.env files hold live keys and are NEVER tracked by git: the
 repository's .gitignore excludes them for this package. Only the *.example
-files and this README are tracked. The package exists on the user branch
-(kine) only; the generic branch (main) does not carry it.
+files and this README are tracked. The package is user-branch-only;
+the generic branch (main) does not carry it.
 
 To add a key: copy the matching *.example to its *.env name in this
 directory, fill in the value, and run `env-splat --list` (names only) to
