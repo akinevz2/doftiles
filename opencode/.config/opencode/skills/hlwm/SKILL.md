@@ -1,6 +1,6 @@
 ---
 name: hlwm
-description: Working with herbstluftwm (hlwm / herbstclient) from any context — WM queries, attribute reads, rule spawns, hook handling, or editing the hc_* / rofi_* helpers. ALWAYS prefer herbstutil (npm) for structured JSON reads of the WM; install it from npm if missing. Covers the polyframes binary, dots herbst helpers, and the fail-soft/herbstutil conventions.
+description: Working with herbstluftwm (hlwm / herbstclient) from any context — WM queries, attribute reads, rule spawns, hook handling, or editing the hc_* / rofi_* helpers. ALWAYS prefer herbstutil (npm) for structured JSON reads of the WM; install it from npm if missing. Covers the polyframes binary, dots herbst helpers, and the fail-soft/herbstutil conventions. Also the bootstrap for DEPOT development (~/development/system/depot): the hlwm toolchain repos (herbctl, herbstutil, hlwmi, hlwmlib, opencode-hlwm-orchestrator, opencode-engage), their topology, the hlwm gateway, the orchestrator and region contracts, gateway-guard tests, and per-repo rigor state.
 depends: operating-stow-directories
 ---
 
@@ -402,3 +402,141 @@ The failure shape to avoid: spawning unlocked lets the WM retile the
 focused frame mid-spawn; traversing AFTER the terminal maps hands
 client focus to the new terminal (the orchestrator's keystrokes then
 land in the wrong window — the tracker reads "drop").
+
+## 12. Depot development: the hlwm toolchain repos
+
+Sections 0–11 cover OPERATING the live stack; this section covers
+DEVELOPING it. The code lives in flat checkouts under
+`~/development/system/depot` — the same GitHub repos dots pins as
+submodules. Read this section before touching any of them.
+
+### 12.1 Topology: three checkouts, one set of repos
+
+- `~/dots` — doftiles on branch `kine`, the LIVE config. Never switch
+  branches mid-session. Content-only edits take effect immediately
+  (stow symlinks); file-level ones need `make stow`.
+- `~/development/system/dots` — the same repo on `main` (the public
+  image branch).
+- `~/development/system/depot` — flat checkouts of the repos below.
+  Depot auto-releases into the dots submodules via
+  `~/development/.dots-hooks` → `flatten-sync.sh`; no submodule is
+  pinned (dots AGENTS.md rule 13).
+
+| depot dir                      | origin                            | dots submodule                                |
+| ------------------------------ | --------------------------------- | --------------------------------------------- |
+| `herbctl`                      | akinevz2/herbctl                  | `herbctl/.local/share/herbctl`                |
+| `herbstutil`                   | akinevz2/herbstutil               | `herbstutil/.local/share/herbstutil`          |
+| `hlwmi`                        | akinevz2/opencode-hlwmi           | `opencode/.local/share/hlwmi`                 |
+| `hlwmlib`                      | look-at-os/hlwmlib                | (depot-only — not a submodule yet)            |
+| `polyframes`                   | akinevz2/polyframes               | `polyframes/.local/share/polyframes`          |
+| `polytags`                     | akinevz2/polytags                 | `polytags/.local/share/polytags`              |
+| `on-deploy`                    | akinevz2/on-deploy                | `on-deploy/.local/share/on-deploy`            |
+| `opencode-engage`              | akinevz2/opencode-engage          | `opencode/.local/share/opencode-engage`       |
+| `opencode-hlwm-orchestrator`   | akinevz2/opencode-hlwm-orchestrator | `opencode/.local/share/opencode-hlwm-orchestrator` |
+
+### 12.2 The gateway: `hlwm` / `hlwm-daemon` (hlwmi)
+
+Live wiring: `~/.local/bin/hlwm` and `~/.local/bin/hlwm-daemon` are
+symlinks into `~/dots/opencode/.local/share/hlwmi/dist/` — built from
+the opencode-hlwmi submodule. Rebuild via the repo's Makefile, never
+edit the binary in place; section 8 timeout discipline applies.
+
+hlwmi is the operator-priority gateway wrapping
+herbstclient/herbstutil/herbctl:
+
+- Operator keybinds: `$Mod-o` suspend, `$Mod-n` focus lock, `$Mod-u`
+  unsuspend, `$Mod-i` peek.
+- While a lock is held, every non-exempt `hlwm` call exits nonzero
+  with the EXACT refusal sentence (SPEC.md §2) — never paper over it.
+- Lock state is a refcount attribute `my.hlwmi_lock`
+  (`operator:<user>#<n>` or empty) plus the `suspended` tag;
+  `hlwm status` is the truth serum.
+- The invariants (exact lock sentence, no residue after a lift,
+  daemon build-id match, `HLWMI_INNER=1` recursion guard,
+  resolveUtility-only spawns) are pinned in `depot/hlwmi/RIGOR.md`.
+
+### 12.3 The orchestrator contract (opencode-hlwm-orchestrator)
+
+Load the orchestrate skill before ANY live hlwm command. The plugin
+owns the tracker lifecycle:
+
+1. The plugin arms the tracker (the `orchestrator.winid` contract
+   file plus the watch daemon).
+2. Re-arm at every turn boundary — `orchestrate grab` on each user
+   message.
+3. Close windows ONLY through the `herbctl remove` guard — never raw
+   `herbstclient close`/`remove` (also dots AGENTS.md rule 2).
+
+The loss taxonomy lives in `docs/STATES.md`: staleness / death /
+abandonment / drop / healthy; `orchestrate reset` fires on
+notification click.
+
+Migration in flight: `HLWM-USAGE-PLAN.md` tracks the direct
+herbstclient/herbctl usages that must route through the `hlwm`
+gateway — a five-file checklist (README, docs/STATES.md,
+plugin/package.json, plugin/index.ts, skill/orchestrate/SKILL.md),
+all unchecked as of this writing; `plugin/index.ts` still spawns
+herbstclient directly.
+
+### 12.4 The region contract (hlwmlib)
+
+A locked program is a sequence of hc-based statements: only
+`herbstclient`, `herbstutil` and `herbctl` invocations (plus pure
+values composed around them). Arbitrary process statements (e.g.
+`pkill`) are structurally rejected — a `HcStmt` can only name a
+whitelisted binary; there is no way to obtain a raw `spawn` inside
+the region type. The domain types (`Tag`, `Client`, `Monitor`,
+`Launchable`, `HcCall`) live here; consumers re-import, never
+redefine. `herbctl synchronisedly` (herbctl `src/lib/lock.ts`) owns
+the lock/spawn/unlock region (section 11, step 5).
+
+### 12.5 Gateway guards and test targets
+
+Raw spawns may live ONLY in the gateway files — herbctl `hc.ts`,
+herbstutil `ipc.ts`, hlwmi's resolveUtility path — and
+`tests/rigor/gateway-guard.test.ts` in herbctl, herbstutil and hlwmi
+pins that. Run the guards before and after any spawn-touching change:
+
+| repo                                       | test command                      |
+| ------------------------------------------ | --------------------------------- |
+| herbctl, herbstutil, opencode-engage       | `bun test`                        |
+| hlwmi                                      | `make test`                       |
+| polyframes, polytags                       | `bun test tests/render.test.ts`   |
+
+### 12.6 Rigor state: where the known-weak spots live
+
+Rigor state follows the rigorize skill: README.md (`# rigor` section)
+plus AGENTS.md as consulted user lines. The dots-side projects have
+migrated; the depot repos still carry `RIGOR.md` (pairs / invariants /
+findings / waived) until their phase-2 migration lands. Open findings
+are the known-weak spots — read the relevant repo's state before
+changing it:
+
+- `depot/herbctl`: R1, R3–R8 (verb/state guards), R13 (spawn sites
+  outside hc()/helper() miss the trace)
+- `depot/herbstutil`: findings all closed; invariants pin ipc.ts as
+  the sole spawn site and pre-spawn whitelist refusal
+- `depot/hlwmi`: R1, R2, R3, R6a (lift cleanup, notif-action
+  mapping, detached daemon spawn, resource-layer cycle test)
+- `depot/opencode-engage`: R5–R11
+- `~/dots`: U1–U10
+
+### 12.7 Session bootstrap checklist
+
+Before the first hlwm-related action in a session working on this
+code:
+
+1. Load the orchestrate skill — mandatory before any live hlwm
+   command (section 0 safety applies throughout).
+2. `git -C ~/dots branch --show-current` must say `kine`.
+3. Know which checkout you are editing: depot (code) vs dots (live
+   config). A depot edit reaches the live binary only after rebuild +
+   `make update`/stow (section 8 discipline).
+4. Run the repo's test target (12.5) before changing code; re-run
+   after.
+5. Rigor-state discipline (rigorize skill): append-only, user lines
+   win, never delete or reword; state lives in README.md/AGENTS.md
+   (depot repos: RIGOR.md until migrated).
+6. Never commit without a direct request (dots AGENTS.md baseline);
+   never bump or publish a submodule version on the user's behalf
+   (dots AGENTS.md rule 5).

@@ -66,10 +66,11 @@ fi
 rm "$T/a/credentials.json"
 printf 'ExecStart=%%h/.local/bin/x\n' > "$T/units/one.service"
 printf 'path = "$HOME/x"\n' > "$T/config.ini"
-printf 'past finding: %s/x\n' "$SAMPLE_HOME" > "$T/RIGOR.md"
+printf 'past finding: %s/x\n' "$SAMPLE_HOME" > "$T/README.md"
+printf 'legacy past finding: %s/x\n' "$SAMPLE_HOME" > "$T/RIGOR.md"
 $G add -A && $G commit -q -m good
 check "unit home path: the %h form passes" "$(count '^ok   unit-home-paths')" 1
-check "home paths: a variable passes and RIGOR.md is exempt" "$(count '^ok   home-paths')" 1
+check "home paths: a variable passes and README.md/RIGOR.md are exempt" "$(count '^ok   home-paths')" 1
 mkdir -p "$T/b"
 printf '{"token":"x"}\n' > "$T/b/credentials.json"
 check "credentials: an untracked copy does not trip the guard" "$(count '^ok   tracked-credentials')" 1

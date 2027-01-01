@@ -99,8 +99,9 @@ else
 fi
 
 # Check 5: no tracked file names a home directory in writing. $HOME, ~ and
-# %h are the portable forms. RIGOR.md is exempt: it describes past findings.
-hits=$(git grep -nE '/home/[a-z][a-z0-9_-]*/' -- . ':!RIGOR.md' | tr '\n' ' ')
+# %h are the portable forms. The rigor state files are exempt: they
+# describe past findings (README.md/AGENTS.md current; RIGOR.md legacy).
+hits=$(git grep -nE '/home/[a-z][a-z0-9_-]*/' -- . ':!RIGOR.md' ':!README.md' ':!AGENTS.md' | tr '\n' ' ')
 if [ -n "$hits" ]; then
     report home-paths "$hits"
 else

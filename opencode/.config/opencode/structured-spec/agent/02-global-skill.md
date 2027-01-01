@@ -29,9 +29,10 @@ the courier, not the editor.
 4. start opencode v2 in a scratch directory and confirm a skill named
    `rigorize` is listed and loadable. if the host shows no list, say so instead
    of guessing.
-5. dry run: in a scratch git repo with no `RIGOR.md`, ask the agent to
-   "rigorize this project". confirm it (a) checks for `RIGOR.md`, (b) asks the
-   single question about worrying flows, (c) stops after stage 1 and reports.
+5. dry run: in a scratch git repo with no `README.md`/`AGENTS.md` rigor
+   state, ask the agent to "rigorize this project". confirm it (a) checks for
+   `README.md` and `AGENTS.md`, (b) asks the single direction question, (c)
+   stops after stage 1 and reports.
    do not continue past stage 1 in the dry run.
 
 ## only if the docs force it

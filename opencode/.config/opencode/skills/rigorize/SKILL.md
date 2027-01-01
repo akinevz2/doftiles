@@ -11,15 +11,15 @@ Origin: a password reset emailed "changed" while login rejected the new password
 Two paths, no shared contract, success announced before verified. Find that class of bug.
 
 ## 0. resume check
-- Read RIGOR.md in the repo root.
-- Also look for scripts/rigor*, tests/rigor/, lint rules named *rigor*.
-- Missing -> stage 1. Present -> do the first open `- [ ]` item, continue from its stage.
-- Partial work found outside RIGOR.md -> list it in RIGOR.md first.
-- User lines in RIGOR.md win. Append only. Never delete or reword them. Ask on conflict.
+- Read README.md and AGENTS.md in the repo root.
 
-## 1. define RIGOR.md
-Ask ONE question: "which flows worry you most?" Rank by the answer.
-Create RIGOR.md, every line <=96 chars:
+- Missing -> stage 1. Present -> do the first open `- [ ]` item, continue from its stage.
+- Partial work found outside README.md and AGENTS.md -> list it in README.md first.
+- User lines in README.md and AGENTS.md win. Append only. Never delete or reword them. Ask on conflict.
+
+## 1. define README.md / AGENTS.md
+Ask ONE question: "in addition to current task, what is the main direction of this task?" Rank by the answer.
+Create README.md, every line <=96 chars:
 
     # rigor
     ## pairs
@@ -43,7 +43,7 @@ Find paired paths and gaps:
 - writes never read back or asserted.
 - auth, reset, payment, delete flows without an end-to-end test.
 - user comms that bury the required action.
-Rank by blast radius. Record <=10 findings in RIGOR.md. Do not change app code unless asked.
+Rank by blast radius. Record <=10 findings in README.md. Do not change app code unless asked.
 
 ## 3. convert (cheapest durable guard first)
 1. Linter exists -> custom rule (eslint, ruff, semgrep, clippy, ast-grep).
